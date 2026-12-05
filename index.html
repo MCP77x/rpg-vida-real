@@ -540,7 +540,8 @@ function vMissoes(T) {
   const n = spNow(), D = S.days[n.date] || {water:[], done:{}}, r = T.per[n.date] || dayCalc(n.date), g = S.settings.waterGoal, w = (D.water || []).length;
   const status = (key, min) => { if (missionDone(key, n.date)) return '<span class="tag ok">feito</span>'; if (n.min >= min && n.min < min + 60) return '<span class="tag now">agora</span>'; if (n.min >= min + 60) return '<span class="tag late">atrasada</span>'; return ''; };
   let notice = '';
-  if ('Notification' in window && Notification.permission === 'default') notice = `<div class="card notice"><b class="px">Deixe o RPG te chamar</b><p class="small">Libere as notificações para receber o chamado de cada missão na hora certa.</p><button class="go" data-act="notif">Ativar chamados</button></div>`;
+  if (!isStandalone()) notice += `<div class="card notice"><b class="px">Instale o RPG no celular</b><p class="small">${deferredInstall ? 'Toque abaixo e ele vira um app com ícone na tela inicial, sem a barra do navegador.' : 'No Chrome, toque nos três pontinhos lá em cima e em Instalar app (ou Adicionar à tela inicial). No iPhone, use Compartilhar e Adicionar à Tela de Início.'}</p>${deferredInstall ? '<button class="go" data-act="install">Instalar app</button>' : ''}</div>`;
+  if ('Notification' in window && Notification.permission === 'default') notice += `<div class="card notice"><b class="px">Deixe o RPG te chamar</b><p class="small">Libere as notificações para receber o chamado de cada missão na hora certa.</p><button class="go" data-act="notif">Ativar chamados</button></div>`;
   else if (isIOS() && !isStandalone()) notice = `<div class="card notice"><b class="px">Instale na tela inicial</b><p class="small">No iPhone os chamados só funcionam com o app instalado. Veja o passo a passo em Ajustes.</p><button class="ghost" data-tab="ajustes">Ver como instalar</button></div>`;
   const late = M.filter(m => !missionDone(m.id, n.date) && n.min >= toMin(S.settings.times[m.id]) + 60);
   const cards = M.map(m => { const done = D.done && D.done[m.id], min = toMin(S.settings.times[m.id]);
@@ -654,7 +655,8 @@ document.addEventListener('submit', e => {
 $('#ov').addEventListener('click', e => { if (e.target.id === 'ov') closeDlg(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDlg(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); tick(); } });
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (tab === 'ajustes') render(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; render(); });
+window.addEventListener('appinstalled', () => { deferredInstall = null; render(); });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.some(t => t.id === h) && h !== tab) { tab = h; render(); } });
 
 /* ===== início ===== */
