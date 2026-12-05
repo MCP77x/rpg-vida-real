@@ -19,7 +19,7 @@
 <style>
 /* VOICE: um jogo de bolso, noturno e animado, que fala com o herói como um mestre de dojo
    IDEA: a tela de status de um RPG de 16 bits, com o dojo ao fundo
-   PICTURE: André em pixel art, kimono branco e faixa azul, no tatame, com aura que cresce
+   PICTURE: o herói de cada pessoa em pixel art (André: kimono branco e faixa azul), no tatame, com aura que cresce
    COLOUR and TYPE: índigo noturno, ouro de moeda, azul da faixa; Pixelify Sans nos números, Nunito no texto
    LAYOUT: cena do herói no topo, barra de XP e atributos, missões em cartões grandes, navegação embaixo */
 :root{--bg:#141233;--bg2:#1b1844;--panel:#221f52;--panel2:#2a2662;--line:#3a3484;--ink:#f4f1ff;--mut:#b9b2e6;--gold:#f5c542;--gold2:#c7951d;--blue:#3a7bff;--red:#ff6166;--green:#3ddc84;--water:#4fb3ff;color-scheme:dark}
@@ -153,6 +153,28 @@ nav button[aria-current=page]{color:var(--ink);background:var(--panel2)}
 .big{font-size:44px;line-height:1;color:var(--gold);text-shadow:0 3px 0 var(--gold2)}
 #toasts{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top));display:grid;justify-items:center;gap:6px;z-index:60;pointer-events:none;padding:0 12px}
 .toast{background:#0f0d2a;border:2px solid var(--gold);color:var(--ink);border-radius:12px;padding:8px 14px;font-weight:800;box-shadow:0 8px 20px #0008;animation:pop .2s ease;max-width:520px}
+[hidden]{display:none!important}
+select{font:inherit;font-size:15px;color:var(--ink);background:var(--bg2);border:2px solid var(--line);border-radius:10px;padding:8px 8px;min-height:44px;width:100%}
+.kicker{color:var(--gold);margin:18px 0 -14px;font-size:14px}
+.heroEd{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:start;margin-top:6px}
+.heroPrev{background:radial-gradient(circle at 50% 60%,#3a3484,var(--bg2) 70%);border:2px solid var(--line);border-radius:14px;padding:10px 8px;position:sticky;top:10px}
+.heroPrev svg{width:100%;height:auto}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg2);font-weight:800;padding:0 10px;font-size:15px}
+.seg button.on{border-color:var(--gold);background:#3a2f6e;color:var(--gold)}
+.sws{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:40px;height:40px;border-radius:10px;background:var(--c);border:3px solid #0a0820;box-shadow:0 0 0 2px var(--line)}
+.sw.on{box-shadow:0 0 0 3px var(--gold)}
+.tpl{display:block;width:100%;text-align:left}
+.tpl b{display:block;font-size:18px;margin-bottom:2px}
+.tpl.on{border-color:var(--gold);background:linear-gradient(135deg,#3a2f6e,var(--panel))}
+.mrow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.mrow .r2{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.2fr .9fr;gap:6px}
+.icb{width:44px;height:44px;border-radius:10px;background:var(--bg2);border:2px solid var(--line);display:grid;place-items:center}
+.icb svg{width:28px;height:28px}
+.trow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.trow input{flex:1}
+@media (max-width:380px){.heroEd{grid-template-columns:76px minmax(0,1fr)}.mrow .r2{grid-template-columns:1fr 1fr}.mrow .r2 select:last-child{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:360px){.go{min-width:88px}.name{font-size:24px}}
 </style>
@@ -189,7 +211,7 @@ const dLong = ds => { const [y, m, d] = ds.split('-').map(Number); return new In
 const tsTime = ts => new Intl.DateTimeFormat('pt-BR', {hour:'2-digit', minute:'2-digit', timeZone: TZ}).format(new Date(ts));
 
 /* ===== pixel art ===== */
-const PAL = {K:'#17142e', H:'#2a1d18', S:'#e3a982', s:'#bf7f5e', E:'#17142e', W:'#f7f5ef', w:'#c6cde0', B:'#2f6fe4', b:'#1b47a6', R:'#e5484d', Y:'#f5c542', y:'#c7951d', C:'#4fb3ff', c:'#dff3ff', G:'#9aa3b5', X:'#ffffff', O:'#ff9a3c', P:'#a874ff', V:'#3ddc84'};
+const PAL = {K:'#17142e', H:'#2a1d18', S:'#e3a982', s:'#bf7f5e', E:'#17142e', W:'#f7f5ef', w:'#c6cde0', B:'#2f6fe4', b:'#1b47a6', R:'#e5484d', Y:'#f5c542', y:'#c7951d', C:'#4fb3ff', c:'#dff3ff', G:'#9aa3b5', X:'#ffffff', O:'#ff9a3c', P:'#a874ff', V:'#3ddc84', L:'#c2505a', T:'#e5484d', t:'#b33539', D:'#2b2a3a', d:'#1d1c28'};
 const SPR = [
 '......KKKKKKKK......',
 '.....KHHHHHHHHK.....',
@@ -221,17 +243,56 @@ const SPR = [
 '....KSSSSKKSSSSK....',
 '...KSSSSSKKSSSSSK...',
 '...KKKKKKKKKKKKKK...'];
+const SPR_F = [
+'......KKKKKKKK......',
+'.....KHHHHHHHHK.....',
+'....KHHHHHHHHHHK....',
+'...KHHHHHHHHHHHHK...',
+'...KHHHHSSSSHHHHK...',
+'...KHHSSSSSSSSHHK...',
+'...KHSSESSSSESSHK...',
+'...KHSSESSSSESSHK...',
+'..KHsSSSSSSSSSSsHK..',
+'...KHSSSSssSSSSHK...',
+'...KHSSSSLLSSSSHK...',
+'...KHKSSSSSSSSKHK...',
+'...KHHKKsSSsKKHHK...',
+'...KHKWWWSSWWWKHK...',
+'...KHWWWWwSwWWWHK...'].concat(SPR.slice(15));
+const SKINS = [{n:'clara', S:'#f1c6a5', s:'#d39a78'}, {n:'média', S:'#e3a982', s:'#bf7f5e'}, {n:'morena', S:'#b97a52', s:'#93593a'}, {n:'negra', S:'#7a4b2f', s:'#5a341f'}];
+const HAIRS = [{n:'castanho escuro', c:'#2a1d18'}, {n:'preto', c:'#141018'}, {n:'castanho', c:'#6b4226'}, {n:'loiro', c:'#d9b45a'}, {n:'ruivo', c:'#b5482a'}, {n:'grisalho', c:'#a7a7ad'}];
+const GIS = [{n:'branco', W:'#f7f5ef', w:'#c6cde0'}, {n:'azul', W:'#3b5fc4', w:'#2a4593'}, {n:'preto', W:'#2c2a38', w:'#1c1a26'}];
+const BELTS = [{n:'branca', B:'#f2f2f2', b:'#bdbdbd'}, {n:'azul', B:'#2f6fe4', b:'#1b47a6'}, {n:'roxa', B:'#8146d6', b:'#5a2c9e'}, {n:'marrom', B:'#8a5530', b:'#5e3a1f'}, {n:'preta', B:'#1e1e24', b:'#000000'}];
+const SHIRTS = [{n:'vermelha', T:'#e5484d', t:'#b33539'}, {n:'azul', T:'#2f6fe4', t:'#1b47a6'}, {n:'verde', T:'#2fae66', t:'#1f7d48'}, {n:'preta', T:'#2c2a38', t:'#1c1a26'}, {n:'rosa', T:'#e85d9c', t:'#b8417a'}];
+const HERO_DEF = {sex:'m', skin:1, hair:0, outfit:'kimono', gi:0, belt:0, shirt:0};
+const HERO_ANDRE = {sex:'m', skin:1, hair:0, outfit:'kimono', gi:0, belt:1, shirt:0};
+function fixHero(h) {
+  const d = Object.assign({}, HERO_DEF, h || {});
+  if (d.sex !== 'f') d.sex = 'm'; if (d.outfit !== 'treino') d.outfit = 'kimono';
+  for (const [k, L] of [['skin', SKINS], ['hair', HAIRS], ['gi', GIS], ['belt', BELTS], ['shirt', SHIRTS]]) { d[k] = Math.round(+d[k]); if (!(d[k] >= 0 && d[k] < L.length)) d[k] = HERO_DEF[k]; }
+  return d;
+}
+const G = (h = S.hero) => h.sex === 'f' ? 'guerreira' : 'guerreiro';
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function heroPal(h) { const sk = SKINS[h.skin], gi = GIS[h.gi], bl = BELTS[h.belt], sh = SHIRTS[h.shirt]; return Object.assign({}, PAL, {H:HAIRS[h.hair].c, S:sk.S, s:sk.s, W:gi.W, w:gi.w, B:bl.B, b:bl.b, T:sh.T, t:sh.t}); }
 function grid(rows) { return rows.map(r => r.split('')); }
 function rects(g, pal = PAL) { let o = ''; g.forEach((r, y) => r.forEach((c, x) => { if (c !== '.' && pal[c]) o += `<rect x="${x}" y="${y}" width="1.04" height="1.04" fill="${pal[c]}"/>`; })); return o; }
-function heroGrid(tier) {
-  const g = grid(SPR);
-  if (tier >= 1) { g[3] = '....KRRRRRRRRRRK....'.split(''); g[4][16] = 'R'; g[5][16] = 'R'; g[5][17] = 'R'; g[6][17] = 'R'; }
+function heroGrid(tier, h = S.hero) {
+  const g = grid(h.sex === 'f' ? SPR_F : SPR);
+  if (h.outfit === 'treino') {
+    for (let y = 13; y <= 26; y++) for (let x = 0; x < 20; x++) { const c = g[y][x];
+      if (y <= 19) { if (c === 'W' || c === 'B') g[y][x] = 'T'; else if (c === 'w' || c === 'b') g[y][x] = 't'; }
+      else if (y <= 23) { if (c === 'W' || c === 'w') g[y][x] = 'D'; else if (c === 'b') g[y][x] = 'd'; }
+      else { if (c === 'W') g[y][x] = 'S'; else if (c === 'w') g[y][x] = 's'; } }
+  }
+  const o = h.sex === 'f' ? 1 : 0;
+  if (tier >= 1) { for (let x = 0; x < 20; x++) if (g[3][x] === 'H') g[3][x] = 'R'; g[4][16 + o] = 'R'; g[5][16 + o] = 'R'; g[5][17 + o] = 'R'; g[6][17 + o] = 'R'; }
   if (tier >= 2) { g[15][6] = 'Y'; g[15][7] = 'Y'; g[16][6] = 'y'; g[16][7] = 'Y'; }
   if (tier >= 3) { g[13][6] = 'Y'; g[13][13] = 'Y'; g[14][5] = 'Y'; g[14][14] = 'Y'; g[14][9] = 'Y'; g[14][11] = 'Y'; }
   if (tier >= 4) { g[14][3] = 'Y'; g[14][4] = 'Y'; g[14][15] = 'Y'; g[14][16] = 'Y'; g[15][2] = 'y'; g[15][17] = 'y'; }
   return g;
 }
-const heroSVG = (tier, cls = '') => `<svg class="pix ${cls}" viewBox="0 0 20 30" aria-hidden="true">${rects(heroGrid(tier))}</svg>`;
+const heroSVG = (tier, cls = '', h = S.hero) => `<svg class="pix ${cls}" viewBox="0 0 20 30" aria-hidden="true">${rects(heroGrid(tier, h), heroPal(h))}</svg>`;
 const ICONS = {
   drop:  ['...KK...','..KCCK..','.KCCCCK.','KCcCCCCK','KCcCCCCK','KCCCCCCK','.KCCCCK.','..KKKK..'],
   pill:  ['........','........','.KKKKKK.','KRRRWWWK','KRRRwWWK','.KKKKKK.','........','........'],
@@ -248,20 +309,42 @@ const ICONS = {
   scroll:['.KKKKKK.','KWWWWWWK','.KwwwwK.','.KWWWWK.','.KwwwwK.','.KWWWWK.','KWWWWWWK','.KKKKKK.'],
   chest: ['........','.KKKKKK.','KOOOOOOK','KKKYYKKK','KOOYYOOK','KOOOOOOK','KKKKKKKK','........'],
   gear:  ['...KK...','.K.KK.K.','..KGGK..','KKGKKGKK','KKGKKGKK','..KGGK..','.K.KK.K.','...KK...'],
-  swords:['K......K','.K....K.','..K..K..','...KK...','...KK...','..KYYK..','.KY..YK.','KK....KK']
+  swords:['K......K','.K....K.','..K..K..','...KK...','...KK...','..KYYK..','.KY..YK.','KK....KK'],
+  book:  ['KKKKKKK.','KRWWWWWK','KRWwwwWK','KRWWWWWK','KRWwwwWK','KRWWWWWK','KRWWWWWK','KKKKKKK.'],
+  bed:   ['........','K.......','KKK.....','KWWKKKKK','KWWBBBBK','KKKKKKKK','K......K','........'],
+  run:   ['........','..KKK...','..KCK...','..KCKK..','.KCCCCK.','KCCCCCCK','KWWWWWWK','.KKKKKK.'],
+  apple: ['....K...','...K.V..','.KKKKK..','KRRXRRK.','KRRRRRK.','KRRRRRK.','.KRRRK..','..KKK...'],
+  sun:   ['...YY...','.Y.YY.Y.','..YYYY..','YYYyyYYY','YYYyyYYY','..YYYY..','.Y.YY.Y.','...YY...'],
+  heart: ['........','.KK..KK.','KRRKKRRK','KRXRRRRK','KRRRRRRK','.KRRRRK.','..KRRK..','...KK...']
 };
-const icon = (n, cls = '') => `<svg class="pix ${cls}" viewBox="0 0 8 8" aria-hidden="true">${rects(grid(ICONS[n]))}</svg>`;
+const MICONS = ['pill', 'shaker', 'moon', 'sun', 'apple', 'run', 'dumb', 'book', 'bed', 'heart', 'star', 'bolt'];
+const icon = (n, cls = '') => `<svg class="pix ${cls}" viewBox="0 0 8 8" aria-hidden="true">${rects(grid(ICONS[n] || ICONS.star))}</svg>`;
 
 /* ===== regras do jogo ===== */
-const M = [
-  {id:'supAm',  name:'Suplementos da manhã', xp:25, coins:5, attr:{energia:2, disciplina:1}, icon:'pill',   call:'O sol nasceu, guerreiro. Os suplementos da manhã estão esperando.'},
-  {id:'wheyAm', name:'Whey da manhã',        xp:20, coins:5, attr:{forca:2, resistencia:1},  icon:'shaker', call:'Hora de abastecer os músculos. O whey da manhã te chama.'},
-  {id:'wheyPm', name:'Whey da tarde',        xp:20, coins:5, attr:{forca:2, resistencia:1},  icon:'shaker', call:'Metade do dia vencida. Segundo whey, para chegar inteiro no tatame.'},
-  {id:'supPm',  name:'Suplementos da noite', xp:25, coins:5, attr:{energia:2, disciplina:1}, icon:'moon',   call:'Antes de descansar, os suplementos da noite. Última missão do dia.'}
-];
 const WATER = {xp:8, goalXp:30, goalCoins:5, attr:{energia:3, resistencia:2}};
-const WATER_CALLS = ['Guerreiro, hidrate-se. Um copo d’água agora.', 'Sua barra de energia pede água. Mais um copo.', 'O tatame cobra hidratação. Bora de água.', 'Um copo agora e o treino de mais tarde agradece.', 'Última chamada de água do dia. Feche a meta.'];
-const TRAIN = {coins:10, call:'O tatame te espera. Hoje tem treino, guerreiro?', kinds:{jj:{label:'Jiu-Jitsu', xp:70, attr:{forca:3, resistencia:3, disciplina:2}}, gym:{label:'Outro treino', xp:60, attr:{forca:4, resistencia:2, disciplina:1}}}};
+const WATER_CALLS = [() => `${cap(G())}, hidrate-se. Um copo d’água agora.`, () => 'Sua barra de energia pede água. Mais um copo.', () => 'O tatame cobra hidratação. Bora de água.', () => 'Um copo agora e o treino de mais tarde agradece.', () => 'Última chamada de água do dia. Feche a meta.'];
+const TRAIN_COINS = 10;
+const trainCall = () => `O tatame te espera. Hoje tem treino, ${G()}?`;
+const missionCall = m => (m.call || `Hora da missão: ${m.name}. Bora, {g}!`).replace('{g}', G());
+const TPL = {
+  treino: {name:'Suplementos e treino', missions:[
+    {id:'supAm',  name:'Suplementos da manhã', time:'07:00', xp:25, attr:{energia:2, disciplina:1}, icon:'pill',   call:'O sol nasceu, {g}. Os suplementos da manhã estão esperando.'},
+    {id:'wheyAm', name:'Whey da manhã',        time:'10:00', xp:20, attr:{forca:2, resistencia:1},  icon:'shaker', call:'Hora de abastecer os músculos. O whey da manhã te chama.'},
+    {id:'wheyPm', name:'Whey da tarde',        time:'15:00', xp:20, attr:{forca:2, resistencia:1},  icon:'shaker', call:'Metade do dia vencida. Segundo whey, para chegar inteiro no tatame.'},
+    {id:'supPm',  name:'Suplementos da noite', time:'22:00', xp:25, attr:{energia:2, disciplina:1}, icon:'moon',   call:'Antes de descansar, os suplementos da noite. Última missão do dia.'}],
+    water:{on:true, goal:8, cupMl:250, times:['09:00','11:30','14:00','17:00','19:30']},
+    train:{on:true, time:'19:00', kinds:[{id:'jj', label:'Jiu-Jitsu', xp:70, attr:{forca:3, resistencia:3, disciplina:2}}, {id:'gym', label:'Outro treino', xp:60, attr:{forca:4, resistencia:2, disciplina:1}}]}},
+  saude: {name:'Rotina saudável', missions:[
+    {id:'cafe',    name:'Café da manhã de verdade', time:'08:00', xp:20, attr:{energia:2, disciplina:1}, icon:'apple'},
+    {id:'mexer',   name:'Caminhada ou exercício',   time:'18:00', xp:30, attr:{resistencia:2, disciplina:1}, icon:'run'},
+    {id:'leitura', name:'Ler 15 minutos',           time:'21:00', xp:20, attr:{disciplina:3}, icon:'book'},
+    {id:'dormir',  name:'Dormir no horário',        time:'23:00', xp:25, attr:{energia:2, disciplina:1}, icon:'bed'}],
+    water:{on:true, goal:8, cupMl:250, times:['09:00','11:30','14:00','17:00','19:30']},
+    train:{on:true, time:'19:00', kinds:[{id:'gym', label:'Academia', xp:60, attr:{forca:4, resistencia:2, disciplina:1}}, {id:'run', label:'Corrida', xp:60, attr:{resistencia:4, forca:1, disciplina:2}}]}},
+  zero: {name:'Montar do zero', missions:[],
+    water:{on:true, goal:8, cupMl:250, times:['10:00','14:00','18:00']},
+    train:{on:true, time:'19:00', kinds:[{id:'t1', label:'Treino', xp:60, attr:{forca:3, resistencia:2, disciplina:1}}]}}
+};
 const ATTR = [
   {id:'forca', name:'Força', icon:'dumb', c:'#ff6166'},
   {id:'resistencia', name:'Resistência', icon:'shield', c:'#ff9a3c'},
@@ -269,20 +352,23 @@ const ATTR = [
   {id:'disciplina', name:'Disciplina', icon:'star', c:'#a874ff'}
 ];
 const TIERS = [
-  {min:1,  name:'Aprendiz do Tatame',   look:'Kimono branco e faixa azul'},
-  {min:5,  name:'Guerreiro Faixa Azul', look:'Faixa vermelha na testa e aura azul'},
-  {min:10, name:'Guardião da Guarda',   look:'Brasão dourado no peito e céu estrelado'},
-  {min:20, name:'Campeão da Rotina',    look:'Gola dourada e aura de ouro'},
-  {min:35, name:'Lenda do Tatame',      look:'Ombreiras de ouro e faíscas de energia'}
+  {min:1,  m:'Aprendiz do Tatame',    f:'Aprendiz do Tatame'},
+  {min:5,  m:'Guerreiro em Ascensão', f:'Guerreira em Ascensão', look:'Faixa vermelha na testa e aura azul'},
+  {min:10, m:'Guardião da Guarda',    f:'Guardiã da Guarda',     look:'Brasão dourado no peito e céu estrelado'},
+  {min:20, m:'Campeão da Rotina',     f:'Campeã da Rotina',      look:'Gola dourada e aura de ouro'},
+  {min:35, m:'Lenda do Tatame',       f:'Lenda do Tatame',       look:'Ombreiras de ouro e faíscas de energia'}
 ];
 const tierOf = L => TIERS.reduce((t, x, i) => L >= x.min ? i : t, 0);
+const tierName = i => TIERS[i][S.hero.sex === 'f' ? 'f' : 'm'];
+const lookBase = (h = S.hero) => h.outfit === 'kimono' ? `kimono ${GIS[h.gi].n} e faixa ${BELTS[h.belt].n}` : `roupa de treino ${SHIRTS[h.shirt].n}`;
+const tierLook = i => i ? TIERS[i].look : cap(lookBase());
 function lvl(xp) { let L = 1, need = 100, acc = 0; while (xp >= acc + need) { acc += need; L++; need = 100 + 40 * (L - 1); } return {L, into: xp - acc, need}; }
 function alvl(p) { let L = 1, need = 15, acc = 0; while (p >= acc + need) { acc += need; L++; need = 15 + 5 * (L - 1); } return {L, into: p - acc, need}; }
 const ACH = [
   {id:'primeiro', name:'Primeiro passo', desc:'Complete sua primeira missão.', coins:10, icon:'swords', p:T => [T.missions, 1]},
-  {id:'hidratado', name:'Hidratado', desc:'Bata a meta de água em um dia.', coins:15, icon:'drop', p:T => [T.waterDays, 1]},
+  {id:'hidratado', name:'Hidratação em dia', desc:'Bata a meta de água em um dia.', coins:15, icon:'drop', p:T => [T.waterDays, 1]},
   {id:'rio', name:'Rio que corre', desc:'Meta de água em 7 dias.', coins:40, icon:'drop', p:T => [T.waterDays, 7]},
-  {id:'vencido', name:'Dia vencido', desc:'Vença um dia com 4 das 5 missões básicas.', coins:15, icon:'flame', p:T => [T.wonDays, 1]},
+  {id:'vencido', name:'Dia vencido', desc:'Vença um dia batendo a meta de missões.', coins:15, icon:'flame', p:T => [T.wonDays, 1]},
   {id:'perfeito', name:'Dia perfeito', desc:'Todas as missões no mesmo dia, treino incluso.', coins:30, icon:'star', p:T => [T.perfectDays, 1]},
   {id:'pontual', name:'Pontual', desc:'20 missões cumpridas no horário.', coins:40, icon:'scroll', p:T => [T.onTime, 20]},
   {id:'s3', name:'Aquecendo', desc:'Sequência de 3 dias.', coins:20, icon:'flame', p:T => [T.best, 3]},
@@ -290,7 +376,7 @@ const ACH = [
   {id:'s14', name:'Quinzena implacável', desc:'Sequência de 14 dias.', coins:80, icon:'flame', p:T => [T.best, 14]},
   {id:'s30', name:'Mês lendário', desc:'Sequência de 30 dias.', coins:150, icon:'trophy', p:T => [T.best, 30]},
   {id:'s100', name:'Cem dias', desc:'Sequência de 100 dias.', coins:500, icon:'trophy', p:T => [T.best, 100]},
-  {id:'tatame', name:'Semana de tatame', desc:'3 treinos de Jiu-Jitsu em 7 dias.', coins:40, icon:'belt', p:T => [T.jj7, 3]},
+  {id:'tatame', name:'Semana ativa', desc:'3 treinos em 7 dias.', coins:40, icon:'belt', p:T => [T.tr7, 3]},
   {id:'t10', name:'Dez treinos', desc:'Registre 10 treinos.', coins:40, icon:'dumb', p:T => [T.trains, 10]},
   {id:'t50', name:'Cinquenta treinos', desc:'Registre 50 treinos.', coins:150, icon:'dumb', p:T => [T.trains, 50]},
   {id:'n5', name:'Nível 5', desc:'Alcance o nível 5.', coins:30, icon:'shield', p:T => [T.L, 5]},
@@ -301,31 +387,53 @@ const ACH = [
 ];
 
 /* ===== estado ===== */
-const DEF = {v:1, name:'André', settings:{waterGoal:8, cupMl:250, sound:true, times:{supAm:'07:00', wheyAm:'10:00', wheyPm:'15:00', supPm:'22:00', train:'19:00'}, waterTimes:['09:00','11:30','14:00','17:00','19:30']},
-  days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null,
-  rewards:[{id:'r1', name:'Uma hora de série ou jogo sem culpa', cost:40}, {id:'r2', name:'Açaí no fim de semana', cost:90}, {id:'r3', name:'Equipamento novo de treino', cost:400}], redeemed:[]};
+const DEF_REWARDS = [{id:'r1', name:'Uma hora de série ou jogo sem culpa', cost:40}, {id:'r2', name:'Açaí no fim de semana', cost:90}, {id:'r3', name:'Equipamento novo de treino', cost:400}];
+function fresh() { return {v:2, setup:false, name:'', hero:clone(HERO_DEF), missions:[], water:clone(TPL.zero.water), train:clone(TPL.zero.train), settings:{sound:true}, days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null, rewards:clone(DEF_REWARDS), redeemed:[]}; }
+function applyTpl(s, k) { const t = TPL[k] || TPL.zero; s.missions = clone(t.missions); s.water = clone(t.water); s.train = clone(t.train); }
 function merge(o) {
-  const s = Object.assign(clone(DEF), o || {});
-  s.settings = Object.assign(clone(DEF.settings), (o && o.settings) || {});
-  s.settings.times = Object.assign({}, DEF.settings.times, ((o && o.settings) || {}).times || {});
-  if (!Array.isArray(s.settings.waterTimes) || !s.settings.waterTimes.length) s.settings.waterTimes = DEF.settings.waterTimes.slice();
-  for (const k of ['days','unlocked','called','snooze']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
-  if (!Array.isArray(s.rewards)) s.rewards = clone(DEF.rewards);
+  const s = fresh(); if (!o || typeof o !== 'object') return s;
+  for (const k of ['name', 'days', 'unlocked', 'called', 'snooze', 'pushSub', 'rewards', 'redeemed']) if (k in o) s[k] = o[k];
+  if (!o.v || o.v < 2) {
+    /* versão 1: era o app só do André, vira o perfil dele com as opções de antes */
+    const st = o.settings || {}, t = Object.assign({supAm:'07:00', wheyAm:'10:00', wheyPm:'15:00', supPm:'22:00', train:'19:00'}, st.times || {});
+    applyTpl(s, 'treino'); s.missions.forEach(m => { if (t[m.id]) m.time = t[m.id]; });
+    s.water.goal = +st.waterGoal || 8; s.water.cupMl = +st.cupMl || 250;
+    if (Array.isArray(st.waterTimes) && st.waterTimes.length) s.water.times = st.waterTimes.slice();
+    s.train.time = t.train || '19:00'; s.settings.sound = st.sound !== false;
+    s.hero = clone(HERO_ANDRE); s.name = o.name || 'André'; s.setup = true;
+  } else {
+    s.setup = !!o.setup; s.hero = fixHero(o.hero);
+    if (Array.isArray(o.missions)) s.missions = o.missions.filter(m => m && m.id).map(m => Object.assign({name:'Missão', time:'12:00', xp:20, attr:{disciplina:2}, icon:'star'}, m));
+    if (o.water && typeof o.water === 'object') Object.assign(s.water, o.water);
+    if (o.train && typeof o.train === 'object') Object.assign(s.train, o.train);
+    if (o.settings && typeof o.settings === 'object') Object.assign(s.settings, o.settings);
+  }
+  if (!Array.isArray(s.water.times)) s.water.times = [];
+  s.water.goal = Math.max(1, Math.round(+s.water.goal) || 8); s.water.cupMl = Math.max(50, Math.round(+s.water.cupMl) || 250);
+  if (!Array.isArray(s.train.kinds) || !s.train.kinds.length) s.train.kinds = clone(TPL.zero.train.kinds);
+  for (const k of ['days', 'unlocked', 'called', 'snooze']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
+  if (!Array.isArray(s.rewards)) s.rewards = clone(DEF_REWARDS);
   if (!Array.isArray(s.redeemed)) s.redeemed = [];
-  return s;
+  if (typeof s.name !== 'string') s.name = '';
+  s.v = 2; return s;
 }
 function load() { try { const r = localStorage.getItem(KEY); if (r) return merge(JSON.parse(r)); } catch (e) {} return merge(null); }
 let S = load(), storageOk = true;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch (e) { storageOk = false; } mirror(); }
-function day(d) { const x = S.days[d] || (S.days[d] = {water:[], done:{}}); x.water = x.water || []; x.done = x.done || {}; return x; }
-function missionDone(id, d) { const D = S.days[d]; if (!D) return false; if (id === 'water') return (D.water || []).length >= S.settings.waterGoal; return !!(D.done && D.done[id]); }
+const activeM = () => S.missions.filter(m => !m.off).sort((a, b) => toMin(a.time) - toMin(b.time));
+const baseTotal = () => activeM().length + (S.water.on ? 1 : 0);
+const needOf = t => Math.max(1, Math.round(t * 0.8));
+function updTot() { const d = S.days[spNow().date]; if (d) d.tot = baseTotal(); }
+function day(d) { const x = S.days[d] || (S.days[d] = {water:[], done:{}, tot:baseTotal()}); x.water = x.water || []; x.done = x.done || {}; return x; }
+function missionDone(id, d) { const D = S.days[d]; if (!D) return false; if (id === 'water') return (D.water || []).length >= S.water.goal; return !!(D.done && D.done[id]); }
+const kindOf = id => S.train.kinds.find(k => k.id === id) || S.train.kinds[0] || {id:'t1', label:'Treino', xp:60, attr:{forca:3, resistencia:2, disciplina:1}};
 
 /* espelho do dia para o service worker saber o que já foi feito */
 function mirror() {
   try {
     const n = spNow(), D = S.days[n.date] || {}, done = {};
-    for (const m of M) done[m.id] = !!(D.done && D.done[m.id]);
-    done.water = (D.water || []).length >= S.settings.waterGoal; done.train = !!(D.done && D.done.train);
+    for (const m of S.missions) done[m.id] = !!(D.done && D.done[m.id]);
+    done.water = (D.water || []).length >= S.water.goal; done.train = !!(D.done && D.done.train);
     const r = indexedDB.open('rpgvr', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
     r.onsuccess = () => { const db = r.result; const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put({date:n.date, done, name:S.name}, 'today'); tx.oncomplete = () => db.close(); };
@@ -334,20 +442,21 @@ function mirror() {
 
 /* ===== cálculo derivado ===== */
 const zA = () => ({forca:0, resistencia:0, energia:0, disciplina:0});
-const addA = (a, b) => { for (const k in b) a[k] += b[k]; };
+const addA = (a, b) => { for (const k in b) if (k in a) a[k] += +b[k] || 0; };
 function dayCalc(d) {
-  const D = S.days[d] || {}, done = D.done || {}, w = (D.water || []).length, g = S.settings.waterGoal;
+  const D = S.days[d] || {}, done = D.done || {}, w = (D.water || []).length, g = S.water.goal;
   const r = {xp:0, coins:0, attr:zA(), base:0, onTime:0, missions:0, water:w, waterGoal:false, train:null};
   const wc = Math.min(w, g); r.xp += wc * WATER.xp; r.coins += wc;
   if (w >= g) { r.xp += WATER.goalXp; r.coins += WATER.goalCoins; addA(r.attr, WATER.attr); r.base++; r.missions++; r.waterGoal = true; }
-  for (const m of M) { const c = done[m.id]; if (!c) continue; r.base++; r.missions++; r.xp += m.xp; r.coins += m.coins; addA(r.attr, m.attr); if (c.ot) { r.xp += 5; r.attr.disciplina += 1; r.onTime++; } }
-  const t = done.train; if (t) { const k = TRAIN.kinds[t.kind] || TRAIN.kinds.jj; r.xp += k.xp; r.coins += TRAIN.coins; addA(r.attr, k.attr); r.missions++; r.train = t.kind; }
-  r.won = r.base >= 4; r.perfect = r.base === 5 && !!t;
+  for (const m of S.missions) { const c = done[m.id]; if (!c) continue; r.base++; r.missions++; r.xp += +m.xp || 0; r.coins += 5; addA(r.attr, m.attr || {}); if (c.ot) { r.xp += 5; r.attr.disciplina += 1; r.onTime++; } }
+  const t = done.train; if (t) { const k = kindOf(t.kind); r.xp += +k.xp || 0; r.coins += TRAIN_COINS; addA(r.attr, k.attr || {}); r.missions++; r.train = t.kind; }
+  r.tot = D.tot || baseTotal(); r.need = needOf(r.tot);
+  r.won = r.base >= r.need; r.perfect = r.base >= r.tot && r.tot > 0 && (!!t || !S.train.on);
   return r;
 }
 function computeAll() {
   const today = spNow().date, ds = Object.keys(S.days).filter(d => d <= today).sort();
-  const T = {xp:0, coins:0, attr:zA(), missions:0, onTime:0, waterDays:0, trains:0, wonDays:0, perfectDays:0, best:0, per:{}, jjDates:[]};
+  const T = {xp:0, coins:0, attr:zA(), missions:0, onTime:0, waterDays:0, trains:0, wonDays:0, perfectDays:0, best:0, per:{}, trDates:[]};
   let st = 0, prev = null, stY = 0;
   for (const d of ds) {
     const r = dayCalc(d);
@@ -357,12 +466,12 @@ function computeAll() {
     if (r.won) { st++; r.bonus = 25 + 5 * Math.min(st, 10); r.xp += r.bonus; r.coins += 10; r.attr.disciplina += 3; T.wonDays++; } else st = 0;
     r.streak = st; T.per[d] = r; prev = d; T.best = Math.max(T.best, st);
     T.xp += r.xp; T.coins += r.coins; addA(T.attr, r.attr); T.missions += r.missions; T.onTime += r.onTime;
-    if (r.waterGoal) T.waterDays++; if (r.train) { T.trains++; if (r.train === 'jj') T.jjDates.push(d); } if (r.perfect) T.perfectDays++;
+    if (r.waterGoal) T.waterDays++; if (r.train) { T.trains++; T.trDates.push(d); } if (r.perfect) T.perfectDays++;
   }
   const yest = addDays(today, -1), tr = T.per[today];
   if (tr) T.streak = tr.won ? tr.streak : stY; else T.streak = prev === yest ? st : 0;
   T.todayWon = !!(tr && tr.won); T.atRisk = !T.todayWon && T.streak > 0;
-  T.jj7 = 0; for (const d of T.jjDates) { const lo = addDays(d, -6); T.jj7 = Math.max(T.jj7, T.jjDates.filter(x => x >= lo && x <= d).length); }
+  T.tr7 = 0; for (const d of T.trDates) { const lo = addDays(d, -6); T.tr7 = Math.max(T.tr7, T.trDates.filter(x => x >= lo && x <= d).length); }
   T.L = lvl(T.xp).L; T.redeemed = S.redeemed.length;
   T.achCoins = ACH.reduce((a, x) => a + (S.unlocked[x.id] ? x.coins : 0), 0);
   T.balance = T.coins + T.achCoins - S.redeemed.reduce((a, x) => a + (x.cost || 0), 0);
@@ -400,22 +509,22 @@ function act(fn) {
   else if (a2.todayWon && !bWon) { toast(`Dia vencido! Sequência de ${a2.streak} ${a2.streak === 1 ? 'dia' : 'dias'}`); }
 }
 function complete(id) {
-  const n = spNow(), m = M.find(x => x.id === id), ot = Math.abs(n.min - toMin(S.settings.times[id])) <= 60;
+  const n = spNow(), m = S.missions.find(x => x.id === id); if (!m) return; const ot = Math.abs(n.min - toMin(m.time)) <= 60;
   act(() => { day(n.date).done[id] = {t: Date.now(), ot}; });
-  sfx('ok'); buzz(30); toast(`+${m.xp + (ot ? 5 : 0)} XP${ot ? ' · no horário' : ''}`);
+  sfx('ok'); buzz(30); toast(`+${(+m.xp || 0) + (ot ? 5 : 0)} XP${ot ? ' · no horário' : ''}`);
 }
 function undo(id, label) {
   confirmDlg('Desfazer missão?', `${label} volta a ficar pendente e o XP sai da barra.`, 'Desfazer', () => { const n = spNow(); act(() => { delete day(n.date).done[id]; }); sfx('undo'); });
 }
 function water(delta) {
-  const n = spNow(), D = day(n.date), g = S.settings.waterGoal;
+  const n = spNow(), D = day(n.date), g = S.water.goal;
   if (delta > 0) { if (D.water.length >= g + 6) { toast('Já passou bem da meta. Ótimo!'); return; }
     act(() => { D.water.push(Date.now()); }); sfx('water'); buzz(20);
     toast(D.water.length === g ? `Meta de água batida! +${WATER.goalXp + WATER.xp} XP` : D.water.length <= g ? `+${WATER.xp} XP · ${D.water.length} de ${g} copos` : 'Copo extra registrado');
   } else if (D.water.length) { act(() => { D.water.pop(); }); sfx('undo'); }
 }
 function train(kind) {
-  const n = spNow(), k = TRAIN.kinds[kind];
+  const n = spNow(), k = kindOf(kind); kind = k.id;
   act(() => { day(n.date).done.train = {t: Date.now(), kind}; });
   sfx('ok'); buzz([40, 30, 40]); toast(`Treino registrado! +${k.xp} XP`);
 }
@@ -426,19 +535,19 @@ function checkAch(T) {
 }
 function levelUp(L, newTier) {
   sfx('lvl'); buzz([60, 40, 60, 40, 120]);
-  const t = TIERS[tierOf(L)];
+  const ti = tierOf(L);
   dialog(`<div class="heroMini">${heroSVG(tierOf(L))}</div><p class="px" style="margin:6px 0 0;color:var(--gold)">Subiu de nível!</p><div class="big px">Nível ${L}</div>
-    ${newTier ? `<div class="speech">Novo título: ${esc(t.name)}.<br>Novo visual: ${esc(t.look)}.</div>` : `<p>Seus atributos ficaram mais fortes. Continue assim, guerreiro.</p>`}
+    ${newTier ? `<div class="speech">Novo título: ${esc(tierName(ti))}.<br>Novo visual: ${esc(tierLook(ti))}.</div>` : `<p>Seus atributos ficaram mais fortes. Continue assim, ${G()}.</p>`}
     <div class="btns"><button class="go" data-a="ok">Bora!</button></div>`, el => { el.querySelector('[data-a=ok]').onclick = closeDlg; });
 }
 
 /* ===== chamados (lembretes) ===== */
 let reg = null, deferredInstall = null;
 function slotsToday() {
-  const t = S.settings.times, L = [];
-  for (const m of M) L.push({key:m.id, mission:m.id, min:toMin(t[m.id]), title:m.name, body:m.call, icon:m.icon});
-  S.settings.waterTimes.forEach((x, i) => { if (x) L.push({key:'water' + i, mission:'water', min:toMin(x), title:'Beber água', body:WATER_CALLS[i % WATER_CALLS.length], icon:'drop'}); });
-  if (t.train) L.push({key:'train', mission:'train', min:toMin(t.train), title:'Treinar', body:TRAIN.call, icon:'belt'});
+  const L = [];
+  for (const m of activeM()) L.push({key:m.id, mission:m.id, min:toMin(m.time), title:m.name, body:missionCall(m), icon:m.icon});
+  if (S.water.on) S.water.times.forEach((x, i) => { if (x) L.push({key:'water' + i, mission:'water', min:toMin(x), title:'Beber água', body:WATER_CALLS[i % WATER_CALLS.length](), icon:'drop'}); });
+  if (S.train.on && S.train.time) L.push({key:'train', mission:'train', min:toMin(S.train.time), title:'Treinar', body:trainCall(), icon:'belt'});
   return L.sort((a, b) => a.min - b.min);
 }
 function notifyNative(s) {
@@ -448,20 +557,20 @@ function callHero(s) {
   if (document.visibilityState !== 'visible') { notifyNative(s); return; }
   sfx('call'); buzz([120, 60, 120, 60, 200]);
   const n = spNow(), k = n.date + '|' + s.key;
-  const isTimed = M.some(m => m.id === s.mission);
+  const isTimed = S.missions.some(m => m.id === s.mission), k0 = kindOf(null);
   dialog(`<div class="heroMini">${heroSVG(tierOf(computeAll().L))}</div><p class="px" style="margin:6px 0 0;color:var(--gold)">O RPG chama!</p><h3 class="px">${esc(s.title)}</h3>
     <div class="speech">${esc(s.body)}</div>
-    <div class="btns"><button class="ghost" data-a="later">Daqui a 15 min</button>${s.mission === 'train' ? `<button class="go" data-a="jj">Fui pro Jiu-Jitsu</button>` : `<button class="go" data-a="do">${s.mission === 'water' ? 'Bebi um copo' : 'Feito!'}</button>`}</div>`,
+    <div class="btns"><button class="ghost" data-a="later">Daqui a 15 min</button>${s.mission === 'train' ? `<button class="go" data-a="jj">Treinei: ${esc(k0.label)}</button>` : `<button class="go" data-a="do">${s.mission === 'water' ? 'Bebi um copo' : 'Feito!'}</button>`}</div>`,
     el => {
       el.querySelector('[data-a=later]').onclick = () => { S.snooze[k] = Date.now() + 15 * 60000; delete S.called[k]; save(); closeDlg(); toast('Volto a chamar em 15 minutos'); };
       const d = el.querySelector('[data-a=do],[data-a=jj]');
-      d.onclick = () => { closeDlg(); if (s.mission === 'water') water(1); else if (s.mission === 'train') train('jj'); else if (isTimed && !missionDone(s.mission, spNow().date)) complete(s.mission); };
+      d.onclick = () => { closeDlg(); if (s.mission === 'water') water(1); else if (s.mission === 'train') train(k0.id); else if (isTimed && !missionDone(s.mission, spNow().date)) complete(s.mission); };
     });
 }
 function tick() {
   const n = spNow();
   if (n.date !== lastDate) { lastDate = n.date; render(); }
-  if (!$('#ov').hidden) return;
+  if (!S.setup || !$('#ov').hidden) return;
   for (const s of slotsToday()) {
     const k = n.date + '|' + s.key; if (S.called[k]) continue;
     const snz = S.snooze[k]; if (snz && Date.now() < snz) continue;
@@ -501,34 +610,39 @@ function download(name, text, type) {
 
 /* ===== renderização ===== */
 let tab = 'missoes', selDay = null, lastDate = spNow().date;
+let wiz = {step:1, name:'', hero:clone(HERO_DEF), tpl:'saude'};
 const TABS = [{id:'missoes', name:'Missões', icon:'swords'}, {id:'historico', name:'Histórico', icon:'scroll'}, {id:'conquistas', name:'Conquistas', icon:'trophy'}, {id:'loja', name:'Loja', icon:'chest'}, {id:'ajustes', name:'Ajustes', icon:'gear'}];
 const STARS = [[14,10],[30,22],[52,8],[70,18],[92,6],[118,16],[140,9],[184,14],[24,36],[60,32],[128,30],[150,40],[8,48],[176,44],[108,38],[44,46]];
 function scene(tier, L) {
   const sky = [['#22306a','#43479a'],['#1c2560','#4b3d93'],['#141a4a','#5a3a8f'],['#110e3a','#7a3f78'],['#0b0928','#8f4a2b']][tier];
   const aura = ['#6aa0ff','#6aa0ff','#8ad0ff','#f5c542','#ffe07a'][tier], aop = [0.12, 0.4, 0.5, 0.6, 0.75][tier];
-  const ns = [3, 6, 10, 14, 16][tier];
+  const ns = [3, 6, 10, 14, 16][tier], hp = heroPal(S.hero), stripe = S.hero.outfit === 'kimono' ? [hp.B, hp.b] : [hp.T, hp.t];
   const stars = STARS.slice(0, ns).map(([x, y], i) => `<rect class="spk" style="animation-delay:${(i * .37) % 2}s" x="${x}" y="${y}" width="${i % 3 ? 1.5 : 2.5}" height="${i % 3 ? 1.5 : 2.5}" fill="#fff"/>`).join('');
   const shoji = Array.from({length:11}, (_, i) => `<rect x="${i * 20 - 1}" y="52" width="2" height="58" fill="#3a3270"/>`).join('');
   const tat = Array.from({length:6}, (_, i) => `<rect x="${i * 40 - (i % 2 ? 20 : 0)}" y="110" width="2" height="10" fill="#57703c"/>`).join('');
   const spark = tier >= 3 ? [[62,52],[138,48],[70,92],[132,96],[100,30]].slice(0, tier >= 4 ? 5 : 3).map(([x, y], i) => `<g class="spk" style="animation-delay:${i * .4}s"><rect x="${x}" y="${y - 3}" width="1.5" height="7" fill="${aura}"/><rect x="${x - 3}" y="${y - .25}" width="7.5" height="1.5" fill="${aura}"/></g>`).join('') : '';
-  return `<svg class="scene pix" viewBox="0 0 200 120" role="img" aria-label="André em pixel art, kimono branco e faixa azul, nível ${L}">
+  return `<svg class="scene pix" viewBox="0 0 200 120" role="img" aria-label="${esc(S.name)} em pixel art, ${esc(lookBase())}, nível ${L}">
   <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
   <radialGradient id="aura"><stop offset="0" stop-color="${aura}" stop-opacity="${aop}"/><stop offset="1" stop-color="${aura}" stop-opacity="0"/></radialGradient></defs>
   <rect width="200" height="120" fill="url(#sky)"/>${stars}
   <rect x="160" y="12" width="16" height="16" rx="8" fill="#f3e9c6"/>
   <rect x="0" y="52" width="200" height="58" fill="#2b2556"/>${shoji}<rect x="0" y="52" width="200" height="3" fill="#463d86"/><rect x="0" y="80" width="200" height="2" fill="#3a3270"/>
-  <rect x="14" y="58" width="22" height="40" fill="#efe6cf"/><rect x="14" y="58" width="22" height="4" fill="#5b3a1f"/><rect x="14" y="94" width="22" height="4" fill="#5b3a1f"/><rect x="22" y="66" width="6" height="22" fill="${PAL.B}"/><rect x="22" y="76" width="6" height="2" fill="${PAL.b}"/>
+  <rect x="14" y="58" width="22" height="40" fill="#efe6cf"/><rect x="14" y="58" width="22" height="4" fill="#5b3a1f"/><rect x="14" y="94" width="22" height="4" fill="#5b3a1f"/><rect x="22" y="66" width="6" height="22" fill="${stripe[0]}"/><rect x="22" y="76" width="6" height="2" fill="${stripe[1]}"/>
   <rect x="164" y="58" width="22" height="40" fill="#efe6cf"/><rect x="164" y="58" width="22" height="4" fill="#5b3a1f"/><rect x="164" y="94" width="22" height="4" fill="#5b3a1f"/><rect x="170" y="68" width="10" height="10" fill="${PAL.R}"/>
   <rect x="0" y="108" width="200" height="12" fill="#7d9a5a"/><rect x="0" y="108" width="200" height="2" fill="#94b26c"/>${tat}
   <ellipse class="aura" cx="100" cy="76" rx="${40 + tier * 6}" ry="${44 + tier * 5}" fill="url(#aura)"/>
   <ellipse cx="100" cy="111" rx="17" ry="3" fill="#000" opacity=".35"/>
-  <g class="hero"><svg x="76" y="39" width="48" height="72" viewBox="0 0 20 30">${rects(heroGrid(tier))}</svg></g>${spark}
+  <g class="hero"><svg x="76" y="39" width="48" height="72" viewBox="0 0 20 30">${rects(heroGrid(tier), hp)}</svg></g>${spark}
   </svg>`;
 }
-function render(T = computeAll()) {
+function render(T) {
+  const nav = document.querySelector('nav');
+  if (!S.setup) { $('#hero').hidden = true; $('#attrs').hidden = true; nav.hidden = true; $('#view').innerHTML = vWizard(); return; }
+  $('#hero').hidden = false; $('#attrs').hidden = false; nav.hidden = false;
+  T = T || computeAll();
   const lv = lvl(T.xp), tier = tierOf(lv.L);
   $('#hero').innerHTML = scene(tier, lv.L) + `<div class="stat">
-    <div class="nameRow"><div><div class="name px">${esc(S.name)}</div><div class="title px">${esc(TIERS[tier].name)} · Faixa azul</div></div><div class="lv px">Nv ${lv.L}</div></div>
+    <div class="nameRow"><div><div class="name px">${esc(S.name)}</div><div class="title px">${esc(tierName(tier))}${S.hero.outfit === 'kimono' ? ' · Faixa ' + esc(BELTS[S.hero.belt].n) : ''}</div></div><div class="lv px">Nv ${lv.L}</div></div>
     <div class="bar" role="progressbar" aria-label="Experiência" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.min(100, lv.into / lv.need * 100)}%"></i></div>
     <div class="barTxt"><span class="px">XP ${lv.into} / ${lv.need}</span><span>faltam ${lv.need - lv.into} para o nível ${lv.L + 1}</span></div>
     <div class="chips"><span class="chip">${icon('coin')}${T.balance} moedas</span><span class="chip" title="Sequência de dias">${icon('flame')}${T.streak} ${T.streak === 1 ? 'dia' : 'dias'}${T.atRisk ? ' · vença hoje' : ''}</span><span class="chip">${icon('trophy')}${Object.keys(S.unlocked).length}/${ACH.length}</span></div></div>`;
@@ -536,37 +650,65 @@ function render(T = computeAll()) {
   $('#nav').innerHTML = TABS.map(t => `<button data-tab="${t.id}" ${t.id === tab ? 'aria-current="page"' : ''}>${icon(t.icon)}${t.name}</button>`).join('');
   $('#view').innerHTML = ({missoes:vMissoes, historico:vHist, conquistas:vAch, loja:vLoja, ajustes:vAjustes})[tab](T);
 }
+function heroEditor(h) {
+  const sw = (field, list, ck) => `<div class="sws">${list.map((x, i) => `<button class="sw ${h[field] === i ? 'on' : ''}" data-hero="${field}" data-v="${i}" style="--c:${x[ck]}" aria-label="${esc(cap(x.n))}" aria-pressed="${h[field] === i}"></button>`).join('')}</div>`;
+  const seg = (field, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${h[field] === v ? 'on' : ''}" data-hero="${field}" data-v="${v}" aria-pressed="${h[field] === v}">${l}</button>`).join('')}</div>`;
+  return `<div class="heroEd"><div class="heroPrev">${heroSVG(0, '', h)}</div><div>
+    <label>Personagem</label>${seg('sex', [['m', 'Masculino'], ['f', 'Feminino']])}
+    <label>Pele</label>${sw('skin', SKINS, 'S')}
+    <label>Cabelo</label>${sw('hair', HAIRS, 'c')}
+    <label>Roupa</label>${seg('outfit', [['kimono', 'Kimono'], ['treino', 'Roupa de treino']])}
+    ${h.outfit === 'kimono' ? `<label>Cor do kimono</label>${sw('gi', GIS, 'W')}<label>Faixa</label>${sw('belt', BELTS, 'B')}` : `<label>Cor da camiseta</label>${sw('shirt', SHIRTS, 'T')}`}
+  </div></div>`;
+}
+function tplSummary(t) {
+  const L = [];
+  if (t.water.on) L.push(`água (${t.water.goal} copos)`);
+  t.missions.forEach(m => L.push(`${m.name.toLowerCase()} às ${m.time.replace(':00', 'h')}`));
+  if (t.train.on) L.push('treino: ' + t.train.kinds.map(k => k.label).join(' ou '));
+  return cap(L.join(', ')) + '.';
+}
+function vWizard() {
+  if (wiz.step === 1) return `<div class="wiz"><p class="px kicker">RPG Vida Real</p><h2 class="px">Crie seu herói</h2><p class="sub">O herói é você. Cumpra missões da vida real, ganhe XP e veja seu personagem evoluir.</p>
+    <div class="card set"><label for="wname">Nome do herói</label><input id="wname" data-wname value="${esc(wiz.name)}" maxlength="24" placeholder="Seu nome" autocomplete="given-name">${heroEditor(wiz.hero)}</div>
+    <div class="btns"><button class="go" data-act="wiz-next">Próximo</button></div></div>`;
+  return `<div class="wiz"><p class="px kicker">Passo 2 de 2</p><h2 class="px">Escolha suas missões</h2><p class="sub">Comece com um modelo. Nomes, horários, metas e treinos dá para mudar depois, em Ajustes.</p>
+    ${Object.entries(TPL).map(([k, t]) => `<button class="card tpl ${wiz.tpl === k ? 'on' : ''}" data-act="tpl" data-k="${k}" aria-pressed="${wiz.tpl === k}"><b class="px">${esc(t.name)}</b><span class="small">${esc(tplSummary(t))}</span></button>`).join('')}
+    <div class="btns"><button class="ghost" data-act="wiz-back">Voltar</button><button class="go" data-act="wiz-go">Começar a jornada</button></div></div>`;
+}
 function vMissoes(T) {
-  const n = spNow(), D = S.days[n.date] || {water:[], done:{}}, r = T.per[n.date] || dayCalc(n.date), g = S.settings.waterGoal, w = (D.water || []).length;
+  const n = spNow(), D = S.days[n.date] || {water:[], done:{}}, r = T.per[n.date] || dayCalc(n.date), g = S.water.goal, w = (D.water || []).length, ms = activeM();
   const status = (key, min) => { if (missionDone(key, n.date)) return '<span class="tag ok">feito</span>'; if (n.min >= min && n.min < min + 60) return '<span class="tag now">agora</span>'; if (n.min >= min + 60) return '<span class="tag late">atrasada</span>'; return ''; };
   let notice = '';
   if (!isStandalone()) notice += `<div class="card notice"><b class="px">Instale o RPG no celular</b><p class="small">${deferredInstall ? 'Toque abaixo e ele vira um app com ícone na tela inicial, sem a barra do navegador.' : 'No Chrome, toque nos três pontinhos lá em cima e em Instalar app (ou Adicionar à tela inicial). No iPhone, use Compartilhar e Adicionar à Tela de Início.'}</p>${deferredInstall ? '<button class="go" data-act="install">Instalar app</button>' : ''}</div>`;
   if ('Notification' in window && Notification.permission === 'default') notice += `<div class="card notice"><b class="px">Deixe o RPG te chamar</b><p class="small">Libere as notificações para receber o chamado de cada missão na hora certa.</p><button class="go" data-act="notif">Ativar chamados</button></div>`;
-  else if (isIOS() && !isStandalone()) notice = `<div class="card notice"><b class="px">Instale na tela inicial</b><p class="small">No iPhone os chamados só funcionam com o app instalado. Veja o passo a passo em Ajustes.</p><button class="ghost" data-tab="ajustes">Ver como instalar</button></div>`;
-  const late = M.filter(m => !missionDone(m.id, n.date) && n.min >= toMin(S.settings.times[m.id]) + 60);
-  const cards = M.map(m => { const done = D.done && D.done[m.id], min = toMin(S.settings.times[m.id]);
-    return `<div class="card m ${done ? 'done' : ''}" id="card-${m.id}"><div class="ic">${icon(m.icon)}</div><div class="mt"><div class="mn">${m.name}</div><div class="ms">${hhmm(min)} · +${m.xp} XP ${status(m.id, min)}${done ? `<span>às ${tsTime(done.t)}</span>` : ''}</div></div>
-    <button class="go" data-act="${done ? 'undo' : 'do'}" data-id="${m.id}">${done ? 'Feito' : 'Concluir'}</button></div>`; });
-  const waterCard = `<div class="card ${w >= g ? 'done' : ''}" id="card-water"><div class="m"><div class="ic">${icon('drop')}</div><div class="mt"><div class="mn">Beber água</div><div class="ms">${w} de ${g} copos · ${(w * S.settings.cupMl / 1000).toLocaleString('pt-BR')} de ${(g * S.settings.cupMl / 1000).toLocaleString('pt-BR')} L ${w >= g ? '<span class="tag ok">meta batida</span>' : ''}</div></div></div>
+  const late = ms.filter(m => !missionDone(m.id, n.date) && n.min >= toMin(m.time) + 60);
+  const cards = ms.map(m => { const done = D.done && D.done[m.id], min = toMin(m.time);
+    return `<div class="card m ${done ? 'done' : ''}" id="card-${esc(m.id)}"><div class="ic">${icon(m.icon)}</div><div class="mt"><div class="mn">${esc(m.name)}</div><div class="ms">${hhmm(min)} · +${+m.xp || 0} XP ${status(m.id, min)}${done ? `<span>às ${tsTime(done.t)}</span>` : ''}</div></div>
+    <button class="go" data-act="${done ? 'undo' : 'do'}" data-id="${esc(m.id)}">${done ? 'Feito' : 'Concluir'}</button></div>`; });
+  const waterCard = !S.water.on ? '' : `<div class="card ${w >= g ? 'done' : ''}" id="card-water"><div class="m"><div class="ic">${icon('drop')}</div><div class="mt"><div class="mn">Beber água</div><div class="ms">${w} de ${g} copos · ${(w * S.water.cupMl / 1000).toLocaleString('pt-BR')} de ${(g * S.water.cupMl / 1000).toLocaleString('pt-BR')} L ${w >= g ? '<span class="tag ok">meta batida</span>' : ''}</div></div></div>
     <div class="drops">${Array.from({length:Math.max(g, w)}, (_, i) => icon('drop', i < w ? '' : 'off')).join('')}</div>
     <div class="row2"><button class="ghost" data-act="w-" aria-label="Tirar um copo">−1</button><button class="go" data-act="w+">+1 copo · +${WATER.xp} XP</button></div></div>`;
-  const tr = D.done && D.done.train;
-  const trainCard = `<div class="card ${tr ? 'done' : ''}" id="card-train"><div class="m"><div class="ic">${icon('belt')}</div><div class="mt"><div class="mn">Treinar</div><div class="ms">Missão bônus · +60 a +70 XP ${tr ? `<span class="tag ok">${esc(TRAIN.kinds[tr.kind].label)}</span>` : status('train', toMin(S.settings.times.train)).replace('atrasada', 'hoje?')}</div></div>${tr ? `<button class="go" data-act="undo" data-id="train">Feito</button>` : ''}</div>
-    ${tr ? '' : `<div class="row2"><button class="go" data-act="train" data-k="jj">Jiu-Jitsu</button><button class="ghost" data-act="train" data-k="gym">Outro treino</button></div>`}</div>`;
+  const tr = D.done && D.done.train, ks = S.train.kinds, xps = ks.map(k => +k.xp || 0), xr = Math.min(...xps) === Math.max(...xps) ? `+${xps[0]} XP` : `+${Math.min(...xps)} a +${Math.max(...xps)} XP`;
+  const trainCard = !S.train.on && !tr ? '' : `<div class="card ${tr ? 'done' : ''}" id="card-train"><div class="m"><div class="ic">${icon('belt')}</div><div class="mt"><div class="mn">Treinar</div><div class="ms">Missão bônus · ${xr} ${tr ? `<span class="tag ok">${esc(kindOf(tr.kind).label)}</span>` : (S.train.time ? status('train', toMin(S.train.time)).replace('atrasada', 'hoje?') : '')}</div></div>${tr ? `<button class="go" data-act="undo" data-id="train">Feito</button>` : ''}</div>
+    ${tr ? '' : `<div class="row2">${ks.map((k, i) => `<button class="${i ? 'ghost' : 'go'}" data-act="train" data-k="${esc(k.id)}">${esc(k.label)}</button>`).join('')}</div>`}</div>`;
+  const tot = r.tot, need = r.need;
+  const help = !tot ? 'Adicione suas missões em Ajustes para começar a vencer os dias.' : late.length ? `O RPG chamou e ainda falta: ${late.map(m => m.name.toLowerCase()).join(', ')}. Ainda dá tempo, só sem o bônus de horário.` : `Vença o dia com ${need} ${need === 1 ? 'missão' : 'das ' + tot + ' missões básicas'}.${S.train.on ? ' O treino é bônus e não quebra a sequência.' : ''}`;
   return `${notice}<h2 class="px">Missões de hoje</h2><p class="sub">${esc(dLong(n.date))}</p>
-    <div class="card"><div class="dayBar"><b class="px">${r.base}/5</b><div class="bar"><i style="width:${Math.min(100, r.base / 4 * 100)}%"></i></div><span class="small">${r.won ? 'Dia vencido!' : `faltam ${4 - r.base} para vencer`}</span></div>
-    <p class="small" style="margin:6px 0 0">${late.length ? `O RPG chamou e ainda falta: ${late.map(m => m.name.toLowerCase()).join(', ')}. Ainda dá tempo, só sem o bônus de horário.` : 'Vença o dia com 4 das 5 missões básicas. O treino é bônus e não quebra a sequência.'}</p></div>
+    <div class="card"><div class="dayBar"><b class="px">${r.base}/${tot}</b><div class="bar"><i style="width:${Math.min(100, r.base / need * 100)}%"></i></div><span class="small">${r.won ? 'Dia vencido!' : `faltam ${Math.max(0, need - r.base)} para vencer`}</span></div>
+    <p class="small" style="margin:6px 0 0">${esc(help)}</p></div>
     ${waterCard}${cards.join('')}${trainCard}`;
 }
 function vHist(T) {
   const today = spNow().date, sel = selDay || today, start = addDays(today, -dow(today) - 28);
   const cells = Array.from({length:35}, (_, i) => { const d = addDays(start, i); if (d > today) return `<button class="fut" disabled aria-label="futuro"></button>`;
-    const r = T.per[d]; const lv = r ? Math.min(5, r.base) : 0;
+    const r = T.per[d]; const lv = r ? Math.min(5, Math.ceil(r.base / Math.max(1, r.tot) * 5)) : 0;
     return `<button class="l${lv} ${r && r.won ? 'won' : ''} ${r && r.train ? 'tr' : ''} ${d === sel ? 'sel' : ''}" data-day="${d}" aria-label="${esc(dLong(d))}">${+d.slice(8)}</button>`; }).join('');
-  const r = T.per[sel] || dayCalc(sel), D = S.days[sel] || {water:[], done:{}};
-  const items = [[`Água: ${(D.water || []).length} de ${S.settings.waterGoal} copos`, r.waterGoal ? 'meta batida' : 'não bateu']]
-    .concat(M.map(m => [m.name, D.done && D.done[m.id] ? `às ${tsTime(D.done[m.id].t)}${D.done[m.id].ot ? ' · no horário' : ''}` : 'não feito']))
-    .concat([[`Treino`, D.done && D.done.train ? TRAIN.kinds[D.done.train.kind].label : 'sem treino']]);
+  const r = T.per[sel] || dayCalc(sel), D = S.days[sel] || {water:[], done:{}}, dn = D.done || {};
+  const items = [];
+  if (S.water.on || (D.water || []).length) items.push([`Água: ${(D.water || []).length} de ${S.water.goal} copos`, r.waterGoal ? 'meta batida' : 'não bateu']);
+  for (const m of S.missions.filter(m => !m.off || dn[m.id]).sort((a, b) => toMin(a.time) - toMin(b.time))) items.push([m.name, dn[m.id] ? `às ${tsTime(dn[m.id].t)}${dn[m.id].ot ? ' · no horário' : ''}` : 'não feito']);
+  if (S.train.on || dn.train) items.push(['Treino', dn.train ? kindOf(dn.train.kind).label : 'sem treino']);
   return `<h2 class="px">Histórico</h2>
   <div class="nums"><div class="num"><b class="px">${T.streak}</b><span>sequência atual</span></div><div class="num"><b class="px">${T.best}</b><span>melhor sequência</span></div><div class="num"><b class="px">${T.wonDays}</b><span>dias vencidos</span></div><div class="num"><b class="px">${T.trains}</b><span>treinos registrados</span></div></div>
   <div class="card"><div class="cal">${['D','S','T','Q','Q','S','S'].map(x => `<div class="h">${x}</div>`).join('')}${cells}</div>
@@ -585,10 +727,29 @@ function vLoja(T) {
   ${S.redeemed.length ? `<div class="card"><b class="px">Resgatadas</b><ul class="log">${S.redeemed.slice(-10).reverse().map(x => `<li><span>${esc(x.name)}</span><span>${x.cost} · ${new Date(x.t).toLocaleDateString('pt-BR', {timeZone:TZ})}</span></li>`).join('')}</ul></div>` : ''}`;
 }
 function vAjustes() {
-  const st = S.settings, perm = 'Notification' in window ? Notification.permission : 'indisponível';
+  const st = S.settings, W = S.water, TR = S.train, perm = 'Notification' in window ? Notification.permission : 'indisponível';
   const permTxt = {granted:'liberadas', denied:'bloqueadas no navegador', default:'ainda não liberadas', 'indisponível':'indisponíveis neste navegador'}[perm];
-  const tl = {supAm:'Suplementos da manhã', wheyAm:'Whey da manhã', wheyPm:'Whey da tarde', supPm:'Suplementos da noite', train:'Treino'};
+  const xpOpts = v => [10, 15, 20, 25, 30, 40, 50, +v || 20].filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b).map(x => `<option value="${x}" ${x === (+v || 20) ? 'selected' : ''}>+${x} XP</option>`).join('');
+  const mainA = m => (Object.entries(m.attr || {}).sort((a, b) => b[1] - a[1])[0] || ['disciplina'])[0];
+  const aOpts = m => ATTR.map(a => `<option value="${a.id}" ${mainA(m) === a.id ? 'selected' : ''}>${a.name}</option>`).join('');
+  const mrows = activeM().map(m => { const id = esc(m.id);
+    return `<div class="mrow"><button class="icb" data-act="mic" data-id="${id}" aria-label="Trocar o ícone">${icon(m.icon)}</button><input data-mf="name" data-id="${id}" value="${esc(m.name)}" maxlength="40" aria-label="Nome da missão"><button class="x" data-act="mdel" data-id="${id}" aria-label="Remover ${esc(m.name)}">×</button>
+      <div class="r2"><input type="time" data-mf="time" data-id="${id}" value="${esc(m.time)}" aria-label="Horário"><select data-mf="attr" data-id="${id}" aria-label="Atributo que a missão treina">${aOpts(m)}</select><select data-mf="xp" data-id="${id}" aria-label="XP da missão">${xpOpts(m.xp)}</select></div></div>`; }).join('');
   return `<h2 class="px">Ajustes</h2>
+  <div class="card set"><b class="px">Seu herói</b><label for="nm">Nome</label><input id="nm" data-set="name" value="${esc(S.name)}" maxlength="24">${heroEditor(S.hero)}</div>
+  <div class="card set"><b class="px">Missões com horário</b><p class="small">Toque no ícone para trocar. Cada missão treina um atributo e o RPG chama no horário.</p>
+    ${mrows || '<p class="small">Nenhuma missão ainda.</p>'}
+    <div class="btns"><button class="ghost" data-act="madd">+ Adicionar missão</button></div></div>
+  <div class="card set"><b class="px">Água</b>
+    <div class="tog"><span>Missão de beber água</span><input type="checkbox" data-set="waterOn" ${W.on ? 'checked' : ''} aria-label="Missão de beber água"></div>
+    ${W.on ? `<div class="grid2"><div><label for="wg">Copos por dia</label><input id="wg" type="number" min="1" max="30" data-set="waterGoal" value="${W.goal}"></div><div><label for="wm">ml por copo</label><input id="wm" type="number" min="50" max="1500" step="50" data-set="cupMl" value="${W.cupMl}"></div></div>
+    <label>Lembretes de água</label><div class="grid2">${W.times.map((x, i) => `<div class="trow"><input type="time" data-wtime="${i}" value="${esc(x)}" aria-label="Lembrete de água ${i + 1}"><button class="x" data-act="wdel" data-i="${i}" aria-label="Remover lembrete">×</button></div>`).join('')}</div>
+    ${W.times.length < 8 ? '<div class="btns"><button class="ghost" data-act="wadd">+ Lembrete de água</button></div>' : ''}` : ''}</div>
+  <div class="card set"><b class="px">Treino</b>
+    <div class="tog"><span>Missão bônus de treino</span><input type="checkbox" data-set="trainOn" ${TR.on ? 'checked' : ''} aria-label="Missão bônus de treino"></div>
+    ${TR.on ? `<label for="tt">Horário do chamado</label><input id="tt" type="time" data-time="train" value="${esc(TR.time || '')}">
+    <label>Tipos de treino</label>${TR.kinds.map((k, i) => `<div class="trow"><input data-kname="${i}" value="${esc(k.label)}" maxlength="24" aria-label="Tipo de treino ${i + 1}">${TR.kinds.length > 1 ? `<button class="x" data-act="kdel" data-i="${i}" aria-label="Remover ${esc(k.label)}">×</button>` : ''}</div>`).join('')}
+    ${TR.kinds.length < 3 ? '<div class="btns"><button class="ghost" data-act="kadd">+ Tipo de treino</button></div>' : ''}` : ''}</div>
   <div class="card set"><b class="px">Chamados do RPG</b>
     <p class="small">Notificações ${permTxt}. Com o app aberto ou recém aberto, o herói te chama na hora da missão, com som e vibração. Ao abrir, as missões atrasadas aparecem marcadas.</p>
     ${perm !== 'granted' ? `<button class="go" data-act="notif">Ativar chamados</button>` : ''}
@@ -596,51 +757,96 @@ function vAjustes() {
     <div class="tog"><span>Som e vibração</span><input type="checkbox" data-set="sound" ${st.sound ? 'checked' : ''} aria-label="Som e vibração"></div>
     <div class="btns"><button class="ghost" data-act="testCall">Testar um chamado</button><button class="ghost" data-act="ics">Alarmes no calendário</button></div>
     <p class="small">Alarmes no calendário baixa um arquivo com eventos diários nos horários das missões. Abra o arquivo no celular e adicione à agenda: o calendário toca na hora certa mesmo com o app fechado.</p></div>
-  <div class="card set"><b class="px">Horários das missões</b><div class="grid2">${Object.keys(tl).map(k => `<div><label for="t-${k}">${tl[k]}</label><input type="time" id="t-${k}" data-time="${k}" value="${esc(st.times[k])}"></div>`).join('')}</div>
-    <label>Lembretes de água</label><div class="grid2">${st.waterTimes.map((x, i) => `<input type="time" data-wtime="${i}" value="${esc(x)}" aria-label="Lembrete de água ${i + 1}">`).join('')}</div></div>
-  <div class="card set"><b class="px">Meta de água</b><div class="grid2"><div><label for="wg">Copos por dia</label><input id="wg" type="number" min="1" max="30" data-set="waterGoal" value="${st.waterGoal}"></div><div><label for="wm">ml por copo</label><input id="wm" type="number" min="50" max="1500" step="50" data-set="cupMl" value="${st.cupMl}"></div></div></div>
+  <div class="card set"><b class="px">Compartilhar o app</b><p class="small">Quem abrir o link começa do zero, criando o próprio herói e escolhendo as missões. Seu progresso fica só no seu aparelho.</p>
+    <div class="btns"><button class="go" data-act="share">Compartilhar link</button></div></div>
   <div class="card set"><b class="px">Instalar no celular</b>
     ${deferredInstall ? `<div class="btns"><button class="go" data-act="install">Instalar app</button></div>` : ''}
-    <p class="small" style="margin-bottom:0"><b>Android (Chrome):</b></p><ol class="steps small"><li>Abra o link do app no Chrome.</li><li>Toque nos três pontinhos e em Instalar app (ou Adicionar à tela inicial).</li><li>Abra pelo ícone novo e toque em Ativar chamados.</li></ol>
+    <p class="small" style="margin-bottom:0"><b>Android (Chrome):</b></p><ol class="steps small"><li>Abra o link do app no Chrome.</li><li>Toque nos três pontinhos e em Instalar app (ou Adicionar à tela inicial e depois Instalar).</li><li>Abra pelo ícone novo e toque em Ativar chamados.</li></ol>
     <p class="small" style="margin-bottom:0"><b>iPhone (Safari, iOS 16.4 ou mais novo):</b></p><ol class="steps small"><li>Abra o link do app no Safari.</li><li>Toque em Compartilhar e em Adicionar à Tela de Início.</li><li>Abra pelo ícone novo e toque em Ativar chamados.</li></ol></div>
   <div class="card set"><b class="px">Backup do progresso</b><p class="small">O progresso fica salvo neste aparelho. Faça um backup de vez em quando para não perder nada se trocar de celular.${storageOk ? '' : ' Atenção: este navegador não está deixando salvar.'}</p>
     <div class="btns"><button class="ghost" data-act="export">Baixar backup</button><button class="ghost" data-act="import">Restaurar backup</button></div>
-    <label for="nm">Nome do herói</label><input id="nm" data-set="name" value="${esc(S.name)}" maxlength="24">
-    <div class="btns"><button class="ghost danger" data-act="reset">Zerar progresso</button></div></div>`;
+    <div class="btns"><button class="ghost danger" data-act="reset">Zerar progresso</button><button class="ghost danger" data-act="restart">Recomeçar do zero</button></div></div>`;
 }
 
 /* ===== eventos ===== */
+const appUrl = () => location.origin + location.pathname;
+function cfgChanged(msg) { updTot(); save(); render(); if (msg) toast(msg); }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tab) { tab = b.dataset.tab; location.hash = tab; render(); window.scrollTo({top: tab === 'missoes' ? 0 : $('#view').offsetTop - 10}); return; }
   if (b.dataset.day) { selDay = b.dataset.day; render(); return; }
+  if (b.dataset.hero) { const tgt = S.setup ? S.hero : wiz.hero, v = b.dataset.v; tgt[b.dataset.hero] = isNaN(+v) ? v : +v; if (S.setup) save(); render(); return; }
   const a = b.dataset.act; if (!a) return;
   if (ac && ac.state === 'suspended') ac.resume();
-  const id = b.dataset.id;
+  const id = b.dataset.id, i = +b.dataset.i;
   if (a === 'do') complete(id);
-  else if (a === 'undo') undo(id, id === 'train' ? 'O treino' : M.find(m => m.id === id).name);
+  else if (a === 'undo') { const m = S.missions.find(x => x.id === id); undo(id, id === 'train' ? 'O treino' : m ? m.name : 'A missão'); }
   else if (a === 'w+') water(1);
   else if (a === 'w-') water(-1);
   else if (a === 'train') train(b.dataset.k);
   else if (a === 'notif') enableNotif();
-  else if (a === 'testCall') { const s = slotsToday()[0]; callHero(Object.assign({}, s, {key:'teste'})); notifyNativeTest(); }
-  else if (a === 'ics') { download('rpg-vida-real-alarmes.ics', makeICS(), 'text/calendar'); }
+  else if (a === 'testCall') { const s = slotsToday()[0] || {key:'teste', mission:'water', min:0, title:'Teste', body:'Assim o RPG te chama na hora da missão.', icon:'star'}; callHero(Object.assign({}, s, {key:'teste'})); notifyNativeTest(); }
+  else if (a === 'ics') { if (!slotsToday().length) { toast('Ainda não há missões com horário'); return; } download('rpg-vida-real-alarmes.ics', makeICS(), 'text/calendar'); }
   else if (a === 'export') { const n = spNow(); download(`rpg-vida-real-backup-${n.date}.json`, JSON.stringify(S, null, 1), 'application/json'); }
   else if (a === 'import') $('#importFile').click();
   else if (a === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; render(); }); }
   else if (a === 'copySub') { const t = $('#subTxt'); navigator.clipboard && navigator.clipboard.writeText(t.value).then(() => toast('Código copiado'), () => { t.select(); toast('Selecionei o código, copie com o menu'); }); }
+  else if (a === 'share') {
+    const data = {title:'RPG Vida Real', text:'Crie seu herói e transforme sua rotina em RPG.', url:appUrl()};
+    if (navigator.share) navigator.share(data).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(data.url).then(() => toast('Link copiado'), () => toast(data.url));
+    else toast(data.url);
+  }
   else if (a === 'buy') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Resgatar recompensa?', `${r.name} por ${r.cost} moedas.`, 'Resgatar', () => { act(() => { S.redeemed.push({id:r.id, name:r.name, cost:r.cost, t:Date.now()}); }); sfx('lvl'); toast('Recompensa resgatada. Aproveite, você mereceu!'); }); }
   else if (a === 'delr') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Remover recompensa?', r.name, 'Remover', () => { S.rewards = S.rewards.filter(x => x.id !== id); save(); render(); }, true); }
-  else if (a === 'reset') confirmDlg('Zerar todo o progresso?', 'Nível, histórico, conquistas e moedas voltam ao zero. Não dá para desfazer, a não ser com um backup.', 'Zerar tudo', () => { const keep = S.settings; S = merge(null); S.settings = keep; save(); render(); toast('Progresso zerado. Nova jornada!'); }, true);
+  else if (a === 'reset') confirmDlg('Zerar todo o progresso?', 'Nível, histórico, conquistas e moedas voltam ao zero. Herói e missões continuam como estão. Não dá para desfazer, a não ser com um backup.', 'Zerar tudo', () => {
+    const keep = {setup:true, name:S.name, hero:S.hero, missions:S.missions.filter(m => !m.off), water:S.water, train:S.train, settings:S.settings, rewards:S.rewards, pushSub:S.pushSub};
+    S = Object.assign(merge(null), keep); save(); render(); toast('Progresso zerado. Nova jornada!'); }, true);
+  else if (a === 'restart') confirmDlg('Recomeçar do zero?', 'Apaga herói, missões e todo o progresso deste aparelho e volta para a tela de criar o herói. Não dá para desfazer, a não ser com um backup.', 'Recomeçar', () => {
+    S = merge(null); wiz = {step:1, name:'', hero:clone(HERO_DEF), tpl:'saude'}; tab = 'missoes'; save(); render(); window.scrollTo({top:0}); }, true);
+  /* tela inicial */
+  else if (a === 'wiz-next') { if (!wiz.name.trim()) { toast('Dê um nome ao seu herói'); const el = $('#wname'); if (el) el.focus(); return; } wiz.step = 2; render(); window.scrollTo({top:0}); }
+  else if (a === 'wiz-back') { wiz.step = 1; render(); window.scrollTo({top:0}); }
+  else if (a === 'tpl') { wiz.tpl = b.dataset.k; render(); }
+  else if (a === 'wiz-go') {
+    S.name = wiz.name.trim().slice(0, 24) || 'Herói'; S.hero = fixHero(wiz.hero); applyTpl(S, wiz.tpl); S.setup = true; tab = 'missoes';
+    updTot(); save(); render(); window.scrollTo({top:0}); sfx('lvl'); toast(`A jornada começou, ${S.name}!`);
+  }
+  /* missões configuráveis */
+  else if (a === 'mic') { const m = S.missions.find(x => x.id === id); if (!m) return; m.icon = MICONS[(MICONS.indexOf(m.icon) + 1) % MICONS.length]; save(); render(); }
+  else if (a === 'madd') {
+    if (activeM().length >= 10) { toast('Limite de 10 missões com horário'); return; }
+    const nid = 'm' + Date.now().toString(36); S.missions.push({id:nid, name:'Nova missão', time:'12:00', xp:20, attr:{disciplina:2, energia:1}, icon:'star'}); cfgChanged('Missão adicionada');
+    setTimeout(() => { const el = document.querySelector(`[data-mf="name"][data-id="${nid}"]`); if (el) { el.focus(); el.select(); } }, 50);
+  }
+  else if (a === 'mdel') { const m = S.missions.find(x => x.id === id); if (!m) return;
+    confirmDlg('Remover missão?', `${m.name} sai das missões de hoje em diante. O XP que ela já deu continua.`, 'Remover', () => {
+      const used = Object.values(S.days).some(d => d.done && d.done[id]);
+      if (used) m.off = true; else S.missions = S.missions.filter(x => x.id !== id);
+      cfgChanged('Missão removida'); }, true); }
+  else if (a === 'wadd') { if (S.water.times.length < 8) { S.water.times.push('12:00'); cfgChanged(); } }
+  else if (a === 'wdel') { S.water.times.splice(i, 1); cfgChanged(); }
+  else if (a === 'kadd') { if (S.train.kinds.length < 3) { S.train.kinds.push({id:'k' + Date.now().toString(36), label:'Novo treino', xp:60, attr:{forca:3, resistencia:2, disciplina:1}}); cfgChanged(); } }
+  else if (a === 'kdel') { if (S.train.kinds.length > 1) { S.train.kinds.splice(i, 1); cfgChanged(); } }
 });
 function notifyNativeTest() { if (document.visibilityState === 'visible' && reg && 'Notification' in window && Notification.permission === 'granted') setTimeout(() => notifyNative({key:'teste', mission:'water', title:'Teste', body:'Assim chega o chamado do RPG no celular.'}), 600); }
+document.addEventListener('input', e => { if ('wname' in e.target.dataset) wiz.name = e.target.value; });
 document.addEventListener('change', e => {
-  const t = e.target;
-  if (t.dataset.time) { if (t.value) { S.settings.times[t.dataset.time] = t.value; save(); toast('Horário salvo'); } }
-  else if (t.dataset.wtime) { S.settings.waterTimes[+t.dataset.wtime] = t.value; save(); toast('Horário salvo'); }
-  else if (t.dataset.set === 'sound') { S.settings.sound = t.checked; save(); }
-  else if (t.dataset.set === 'waterGoal' || t.dataset.set === 'cupMl') { const v = Math.round(+t.value); if (v > 0) { S.settings[t.dataset.set] = v; save(); render(); } }
-  else if (t.dataset.set === 'name') { S.name = t.value.trim() || 'André'; save(); render(); }
+  const t = e.target, ds = t.dataset;
+  if (ds.mf) { const m = S.missions.find(x => x.id === ds.id); if (!m) return;
+    if (ds.mf === 'name') { const v = t.value.trim(); if (v && v !== m.name) { m.name = v.slice(0, 40); delete m.call; } }
+    else if (ds.mf === 'time') { if (!t.value) return; m.time = t.value; }
+    else if (ds.mf === 'attr') m.attr = t.value === 'disciplina' ? {disciplina:3} : {[t.value]:2, disciplina:1};
+    else if (ds.mf === 'xp') m.xp = Math.round(+t.value) || 20;
+    cfgChanged('Missão salva'); }
+  else if (ds.time === 'train') { S.train.time = t.value; cfgChanged('Horário salvo'); }
+  else if (ds.wtime) { if (t.value) { S.water.times[+ds.wtime] = t.value; cfgChanged('Horário salvo'); } }
+  else if (ds.kname) { const k = S.train.kinds[+ds.kname], v = t.value.trim(); if (k && v) { k.label = v.slice(0, 24); cfgChanged('Treino salvo'); } }
+  else if (ds.set === 'sound') { S.settings.sound = t.checked; save(); }
+  else if (ds.set === 'waterOn') { S.water.on = t.checked; cfgChanged(); }
+  else if (ds.set === 'trainOn') { S.train.on = t.checked; cfgChanged(); }
+  else if (ds.set === 'waterGoal' || ds.set === 'cupMl') { const v = Math.round(+t.value); if (v > 0) { S.water[ds.set === 'waterGoal' ? 'goal' : 'cupMl'] = v; cfgChanged(); } }
+  else if (ds.set === 'name') { const v = t.value.trim(); if (v) S.name = v.slice(0, 24); save(); render(); }
   else if (t.id === 'importFile' && t.files[0]) {
     t.files[0].text().then(txt => { const o = JSON.parse(txt); if (!o || typeof o.days !== 'object') throw new Error('arquivo inválido');
       confirmDlg('Restaurar backup?', `O progresso atual será trocado pelo do arquivo (${Object.keys(o.days).length} dias de histórico).`, 'Restaurar', () => { S = merge(o); save(); render(); toast('Backup restaurado'); }); })
@@ -661,7 +867,7 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 
 /* ===== início ===== */
 { const h = location.hash.slice(1); if (TABS.some(t => t.id === h)) tab = h; }
-pruneCalls(); save(); checkAch(computeAll()); render();
+pruneCalls(); save(); if (S.setup) checkAch(computeAll()); render();
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { reg = r; return navigator.serviceWorker.ready; }).then(r => { reg = r; }).catch(() => {}); } catch (e) {}
 const qm = new URLSearchParams(location.search).get('m');
