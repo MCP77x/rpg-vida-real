@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RPG Vida Real</title>
+<meta name="theme-color" content="#141233">
+<meta name="description" content="O herói é você. Missões diárias, XP, níveis e conquistas.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RPG Vida">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: um jogo de bolso, noturno e animado, que fala com o herói como um mestre de dojo
+   IDEA: a tela de status de um RPG de 16 bits, com o dojo ao fundo
+   PICTURE: André em pixel art, kimono branco e faixa azul, no tatame, com aura que cresce
+   COLOUR and TYPE: índigo noturno, ouro de moeda, azul da faixa; Pixelify Sans nos números, Nunito no texto
+   LAYOUT: cena do herói no topo, barra de XP e atributos, missões em cartões grandes, navegação embaixo */
+:root{--bg:#141233;--bg2:#1b1844;--panel:#221f52;--panel2:#2a2662;--line:#3a3484;--ink:#f4f1ff;--mut:#b9b2e6;--gold:#f5c542;--gold2:#c7951d;--blue:#3a7bff;--red:#ff6166;--green:#3ddc84;--water:#4fb3ff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 'Nunito',system-ui,-apple-system,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));min-height:100vh;background:radial-gradient(120% 60% at 50% 0,#22205a 0,var(--bg) 60%)}
+.px{font-family:'Pixelify Sans','Nunito',system-ui,sans-serif;letter-spacing:.01em}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg2);border:2px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+svg.pix{shape-rendering:crispEdges;display:block}
+/* herói */
+.heroCard{margin-top:12px;border:3px solid #0c0a24;border-radius:18px;overflow:hidden;background:var(--panel);box-shadow:0 0 0 2px var(--line),0 14px 30px #0008}
+.scene{display:block;width:100%;height:auto;aspect-ratio:200/120}
+.scene .hero{animation:bob 2.4s ease-in-out infinite;transform-origin:100px 111px}
+.scene .aura{animation:pulse 3s ease-in-out infinite;transform-origin:100px 76px}
+.scene .spk{animation:twinkle 2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-2px)}}
+@keyframes pulse{50%{transform:scale(1.08);opacity:.75}}
+@keyframes twinkle{50%{opacity:.15}}
+.stat{padding:12px 14px 14px}
+.nameRow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.name{font-size:28px;line-height:1;font-weight:700}
+.title{color:var(--gold);font-size:14px;margin-top:4px}
+.lv{background:var(--gold);color:#2b1d00;border-radius:10px;padding:6px 10px;font-size:18px;font-weight:700;box-shadow:inset 0 -3px 0 var(--gold2)}
+.bar{height:16px;background:#0e0c2a;border:2px solid #0a0820;border-radius:8px;overflow:hidden;margin-top:10px;position:relative}
+.bar>i{display:block;height:100%;background:linear-gradient(180deg,#8fe0ff,#3a7bff);box-shadow:inset 0 -4px 0 #0003;transition:width .5s}
+.barTxt{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
+.chips{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:6px;background:var(--bg2);border:2px solid var(--line);border-radius:999px;padding:4px 12px 4px 6px;font-weight:800;font-size:15px}
+.chip svg{width:22px;height:22px}
+.attrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.attr{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px 10px}
+.attr .t{display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px}
+.attr .t svg{width:20px;height:20px}
+.attr .t b{margin-left:auto;font-size:15px}
+.attr .bar{height:8px;margin-top:6px;border-width:1px}
+.attr .bar>i{background:var(--c)}
+/* secções */
+h2{font-size:22px;line-height:1.1;margin:22px 0 10px;font-weight:700}
+.sub{color:var(--mut);font-size:14px;margin:-6px 0 12px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.m{display:flex;align-items:center;gap:12px}
+.m .ic{flex:none;width:46px;height:46px;border-radius:12px;background:var(--bg2);display:grid;place-items:center}
+.m .ic svg{width:34px;height:34px}
+.m .mt{flex:1}
+.m .mn{font-weight:800;font-size:17px;line-height:1.2}
+.m .ms{color:var(--mut);font-size:14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tag{font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.tag.now{background:var(--gold);color:#2b1d00}.tag.late{background:#4a1f3a;color:#ffb3c0}.tag.ok{background:#173f30;color:#8ff0bf}
+.go{flex:none;min-width:104px;min-height:48px;border-radius:12px;background:var(--gold);color:#2b1d00;font-weight:800;box-shadow:inset 0 -4px 0 var(--gold2);padding:0 12px}
+.go:active{transform:translateY(2px);box-shadow:inset 0 -2px 0 var(--gold2)}
+.done{border-color:#2c8c5c;background:linear-gradient(90deg,#1c3a3c,var(--panel) 60%)}
+.done .go{background:#173f30;color:#8ff0bf;box-shadow:none}
+.flash{animation:flash 1.2s ease 2}
+@keyframes flash{50%{box-shadow:0 0 0 4px var(--gold)}}
+.drops{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.drops svg{width:24px;height:24px}
+.drops .off{opacity:.25;filter:grayscale(1)}
+.row2{display:flex;gap:8px;margin-top:10px}
+.row2 .go{flex:1}
+.ghost{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);font-weight:800;padding:0 14px}
+.dayBar{display:flex;align-items:center;gap:10px}
+.dayBar .bar{flex:1;margin:0;height:14px}
+.dayBar .bar>i{background:linear-gradient(180deg,#ffe28a,#f5a742)}
+.notice{border-color:var(--gold);background:linear-gradient(135deg,#3a2f6e,var(--panel))}
+.notice p{margin:4px 0 10px}
+/* histórico */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal .h{text-align:center;color:var(--mut);font-size:12px;font-weight:800}
+.cal button{aspect-ratio:1;border-radius:8px;background:#100e2c;border:2px solid transparent;font-size:12px;color:var(--mut);position:relative;min-height:36px}
+.cal .l1{background:#2b2560}.cal .l2{background:#3c3184}.cal .l3{background:#5a44a8}.cal .l4{background:#7f5cc9;color:#fff}.cal .l5{background:#a874ff;color:#fff}
+.cal .won{border-color:var(--gold)}
+.cal .sel{outline:3px solid #fff;outline-offset:1px}
+.cal .tr::after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:2px;background:var(--blue)}
+.cal .fut{opacity:.25}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.num{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px 12px}
+.num b{display:block;font-size:26px;line-height:1.1}
+.num span{color:var(--mut);font-size:13px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut);font-size:12px;margin:8px 0 12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+ul.log{list-style:none;padding:0;margin:8px 0 0}
+ul.log li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+ul.log li span:last-child{color:var(--mut);white-space:nowrap}
+/* conquistas */
+.ach{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ac{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.ac svg{width:40px;height:40px;margin:0 auto 4px}
+.ac b{display:block;font-size:15px;line-height:1.2}
+.ac span{display:block;color:var(--mut);font-size:12.5px;line-height:1.35;margin-top:3px}
+.ac.lock{opacity:.55}.ac.lock svg{filter:grayscale(1) brightness(.6)}
+.ac.on{border-color:var(--gold);background:linear-gradient(180deg,#3a2f6e,var(--panel))}
+.ac .pg{height:6px;background:#0e0c2a;border-radius:4px;margin-top:6px;overflow:hidden}.ac .pg i{display:block;height:100%;background:var(--gold)}
+/* loja */
+.rw{display:flex;align-items:center;gap:10px}
+.rw .mt{flex:1;font-weight:800}
+.rw small{display:block;color:var(--gold);font-weight:800}
+.x{min-width:44px;min-height:44px;border-radius:10px;color:var(--mut);font-size:20px}
+.go[disabled]{background:#3a3560;color:#8f88bb;box-shadow:none;cursor:not-allowed}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px}
+form.add .go{grid-column:1/-1}
+/* ajustes */
+.set label{display:block;font-weight:800;font-size:14px;margin:10px 0 4px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.tog input{width:52px;height:30px;min-height:0;accent-color:var(--gold)}
+textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--bg2);border:2px solid var(--line);border-radius:10px;padding:10px}
+ol.steps{padding-left:22px;margin:6px 0}ol.steps li{margin:4px 0}
+.small{font-size:14px;color:var(--mut)}
+.danger{color:#ffb3c0;border-color:#6a2a48}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btns>*{flex:1 1 140px}
+/* nav */
+nav{position:fixed;left:0;right:0;bottom:0;background:#0f0d2acc;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:2px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:20}
+nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;border-radius:12px;font-size:12px;font-weight:800;color:var(--mut)}
+nav button svg{width:26px;height:26px}
+nav button[aria-current=page]{color:var(--ink);background:var(--panel2)}
+/* diálogos e avisos */
+.ov{position:fixed;inset:0;background:#05041acc;display:grid;place-items:center;padding:18px;z-index:50}
+.ov[hidden]{display:none}
+.dlg{width:min(440px,100%);background:var(--panel);border:3px solid var(--gold);border-radius:18px;padding:18px;box-shadow:0 20px 50px #000a;text-align:center;animation:pop .25s ease}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+.dlg h3{font-size:24px;margin:6px 0;line-height:1.15}
+.dlg p{margin:8px 0;color:var(--mut)}
+.dlg .heroMini{width:84px;margin:0 auto}
+.speech{background:#f4f1ff;color:#1b1840;border-radius:14px;padding:10px 12px;font-weight:700;position:relative;margin:10px 0}
+.dlg .btns{margin-top:14px}
+.big{font-size:44px;line-height:1;color:var(--gold);text-shadow:0 3px 0 var(--gold2)}
+#toasts{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top));display:grid;justify-items:center;gap:6px;z-index:60;pointer-events:none;padding:0 12px}
+.toast{background:#0f0d2a;border:2px solid var(--gold);color:var(--ink);border-radius:12px;padding:8px 14px;font-weight:800;box-shadow:0 8px 20px #0008;animation:pop .2s ease;max-width:520px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:360px){.go{min-width:88px}.name{font-size:24px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="heroCard" id="hero" aria-live="polite"></section>
+  <div class="attrs" id="attrs"></div>
+  <div id="view"></div>
+</main>
+<nav aria-label="Navegação"><div class="in" id="nav"></div></nav>
+<div class="ov" id="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+<div id="toasts" aria-live="assertive"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+{
+/* ===== configuração ===== */
+const TZ = 'America/Sao_Paulo';
+const KEY = 'rpgvr.v1';
+const VAPID_PUBLIC_KEY = 'BLGCRu3ImOssPzLDCQCA9ye8GNDtwWT6ZE4oC20zuMe3C5AC4CaUBN6-1tY9AJjysrH7DQvg-B48xL1W2xEISVk'; // preenchido quando os chamados com o app fechado forem ligados
+
+/* ===== utilidades ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const fmtParts = new Intl.DateTimeFormat('en-CA', {timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+function spNow(d = new Date()) { const p = {}; for (const x of fmtParts.formatToParts(d)) p[x.type] = x.value; return {date: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + (+p.minute)}; }
+const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function addDays(ds, n) { const [y, m, d] = ds.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
+const dow = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+const dLong = ds => { const [y, m, d] = ds.split('-').map(Number); return new Intl.DateTimeFormat('pt-BR', {weekday:'long', day:'numeric', month:'long', timeZone:'UTC'}).format(new Date(Date.UTC(y, m - 1, d))); };
+const tsTime = ts => new Intl.DateTimeFormat('pt-BR', {hour:'2-digit', minute:'2-digit', timeZone: TZ}).format(new Date(ts));
+
+/* ===== pixel art ===== */
+const PAL = {K:'#17142e', H:'#2a1d18', S:'#e3a982', s:'#bf7f5e', E:'#17142e', W:'#f7f5ef', w:'#c6cde0', B:'#2f6fe4', b:'#1b47a6', R:'#e5484d', Y:'#f5c542', y:'#c7951d', C:'#4fb3ff', c:'#dff3ff', G:'#9aa3b5', X:'#ffffff', O:'#ff9a3c', P:'#a874ff', V:'#3ddc84'};
+const SPR = [
+'......KKKKKKKK......',
+'.....KHHHHHHHHK.....',
+'....KHHHHHHHHHHK....',
+'....KHHHHHHHHHHK....',
+'....KHHSSSSSSHHK....',
+'....KHSSSSSSSSHK....',
+'....KSSESSSSESSK....',
+'....KSSESSSSESSK....',
+'...KsSSSSSSSSSSsK...',
+'....KSSSSssSSSSK....',
+'....KSSSSKKSSSSK....',
+'.....KSSSSSSSSK.....',
+'......KKsSSsKK......',
+'....KKWWWSSWWWKK....',
+'...KWWWWWwSwWWWWK...',
+'..KWWWWWWwwWWWWWWK..',
+'.KWWKWWWWWwWWWWKWWK.',
+'.KWWKWWWWWwWWWWKWWK.',
+'.KWWKBBBBBBBBBBKWWK.',
+'.KSSKbBBBbbBBBBKSSK.',
+'..KKKWWWWbbWWWWKKK..',
+'....KWWWbWWbWWWK....',
+'....KWWbWWWWbWWK....',
+'....KwwwwKKwwwwK....',
+'....KWWWWKKWWWWK....',
+'....KWWWWKKWWWWK....',
+'....KwWWWKKWWWwK....',
+'....KSSSSKKSSSSK....',
+'...KSSSSSKKSSSSSK...',
+'...KKKKKKKKKKKKKK...'];
+function grid(rows) { return rows.map(r => r.split('')); }
+function rects(g, pal = PAL) { let o = ''; g.forEach((r, y) => r.forEach((c, x) => { if (c !== '.' && pal[c]) o += `<rect x="${x}" y="${y}" width="1.04" height="1.04" fill="${pal[c]}"/>`; })); return o; }
+function heroGrid(tier) {
+  const g = grid(SPR);
+  if (tier >= 1) { g[3] = '....KRRRRRRRRRRK....'.split(''); g[4][16] = 'R'; g[5][16] = 'R'; g[5][17] = 'R'; g[6][17] = 'R'; }
+  if (tier >= 2) { g[15][6] = 'Y'; g[15][7] = 'Y'; g[16][6] = 'y'; g[16][7] = 'Y'; }
+  if (tier >= 3) { g[13][6] = 'Y'; g[13][13] = 'Y'; g[14][5] = 'Y'; g[14][14] = 'Y'; g[14][9] = 'Y'; g[14][11] = 'Y'; }
+  if (tier >= 4) { g[14][3] = 'Y'; g[14][4] = 'Y'; g[14][15] = 'Y'; g[14][16] = 'Y'; g[15][2] = 'y'; g[15][17] = 'y'; }
+  return g;
+}
+const heroSVG = (tier, cls = '') => `<svg class="pix ${cls}" viewBox="0 0 20 30" aria-hidden="true">${rects(heroGrid(tier))}</svg>`;
+const ICONS = {
+  drop:  ['...KK...','..KCCK..','.KCCCCK.','KCcCCCCK','KCcCCCCK','KCCCCCCK','.KCCCCK.','..KKKK..'],
+  pill:  ['........','........','.KKKKKK.','KRRRWWWK','KRRRwWWK','.KKKKKK.','........','........'],
+  moon:  ['..KKKK..','.KYYK...','KYYK....','KYYK....','KYYK....','KYYYK..K','.KYYYYYK','..KKKKK.'],
+  shaker:['..KKKK..','..KGGK..','.KKKKKK.','.KWWWWK.','.KWBBWK.','.KWBBWK.','.KWWWWK.','.KKKKKK.'],
+  belt:  ['........','........','KKKKKKKK','BBBKKBBB','KKKBBKKK','...KBK..','..KB.BK.','..KK.KK.'],
+  dumb:  ['........','K......K','KR....RK','KRKKKKRK','KRKKKKRK','KR....RK','K......K','........'],
+  shield:['.KKKKKK.','KOOOOOOK','KOOWOOOK','KOOWOOOK','KOOOOOOK','.KOOOOK.','..KOOK..','...KK...'],
+  bolt:  ['....KKK.','...KYK..','..KYK...','.KYYYYK.','..KKYK..','..KYK...','.KYK....','.KK.....'],
+  star:  ['...KK...','...PP...','KKPPPPKK','.KPPPPK.','..PPPP..','.KPKKPK.','.PK..KP.','........'],
+  coin:  ['..KKKK..','.KYYYYK.','KYYXYYyK','KYXYYYyK','KYYYYYyK','KYYYYyyK','.KyyyyK.','..KKKK..'],
+  flame: ['...R....','..RR....','..ROR.R.','.ROORRR.','.ROOOOR.','ROOYOOOR','ROOYYOOR','.ROOOOR.'],
+  trophy:['KYYYYYYK','KYXYYYyK','.KYYYYK.','..KYYK..','...YY...','...Yy...','..KYYK..','.KKKKKK.'],
+  scroll:['.KKKKKK.','KWWWWWWK','.KwwwwK.','.KWWWWK.','.KwwwwK.','.KWWWWK.','KWWWWWWK','.KKKKKK.'],
+  chest: ['........','.KKKKKK.','KOOOOOOK','KKKYYKKK','KOOYYOOK','KOOOOOOK','KKKKKKKK','........'],
+  gear:  ['...KK...','.K.KK.K.','..KGGK..','KKGKKGKK','KKGKKGKK','..KGGK..','.K.KK.K.','...KK...'],
+  swords:['K......K','.K....K.','..K..K..','...KK...','...KK...','..KYYK..','.KY..YK.','KK....KK']
+};
+const icon = (n, cls = '') => `<svg class="pix ${cls}" viewBox="0 0 8 8" aria-hidden="true">${rects(grid(ICONS[n]))}</svg>`;
+
+/* ===== regras do jogo ===== */
+const M = [
+  {id:'supAm',  name:'Suplementos da manhã', xp:25, coins:5, attr:{energia:2, disciplina:1}, icon:'pill',   call:'O sol nasceu, guerreiro. Os suplementos da manhã estão esperando.'},
+  {id:'wheyAm', name:'Whey da manhã',        xp:20, coins:5, attr:{forca:2, resistencia:1},  icon:'shaker', call:'Hora de abastecer os músculos. O whey da manhã te chama.'},
+  {id:'wheyPm', name:'Whey da tarde',        xp:20, coins:5, attr:{forca:2, resistencia:1},  icon:'shaker', call:'Metade do dia vencida. Segundo whey, para chegar inteiro no tatame.'},
+  {id:'supPm',  name:'Suplementos da noite', xp:25, coins:5, attr:{energia:2, disciplina:1}, icon:'moon',   call:'Antes de descansar, os suplementos da noite. Última missão do dia.'}
+];
+const WATER = {xp:8, goalXp:30, goalCoins:5, attr:{energia:3, resistencia:2}};
+const WATER_CALLS = ['Guerreiro, hidrate-se. Um copo d’água agora.', 'Sua barra de energia pede água. Mais um copo.', 'O tatame cobra hidratação. Bora de água.', 'Um copo agora e o treino de mais tarde agradece.', 'Última chamada de água do dia. Feche a meta.'];
+const TRAIN = {coins:10, call:'O tatame te espera. Hoje tem treino, guerreiro?', kinds:{jj:{label:'Jiu-Jitsu', xp:70, attr:{forca:3, resistencia:3, disciplina:2}}, gym:{label:'Outro treino', xp:60, attr:{forca:4, resistencia:2, disciplina:1}}}};
+const ATTR = [
+  {id:'forca', name:'Força', icon:'dumb', c:'#ff6166'},
+  {id:'resistencia', name:'Resistência', icon:'shield', c:'#ff9a3c'},
+  {id:'energia', name:'Energia', icon:'bolt', c:'#f5c542'},
+  {id:'disciplina', name:'Disciplina', icon:'star', c:'#a874ff'}
+];
+const TIERS = [
+  {min:1,  name:'Aprendiz do Tatame',   look:'Kimono branco e faixa azul'},
+  {min:5,  name:'Guerreiro Faixa Azul', look:'Faixa vermelha na testa e aura azul'},
+  {min:10, name:'Guardião da Guarda',   look:'Brasão dourado no peito e céu estrelado'},
+  {min:20, name:'Campeão da Rotina',    look:'Gola dourada e aura de ouro'},
+  {min:35, name:'Lenda do Tatame',      look:'Ombreiras de ouro e faíscas de energia'}
+];
+const tierOf = L => TIERS.reduce((t, x, i) => L >= x.min ? i : t, 0);
+function lvl(xp) { let L = 1, need = 100, acc = 0; while (xp >= acc + need) { acc += need; L++; need = 100 + 40 * (L - 1); } return {L, into: xp - acc, need}; }
+function alvl(p) { let L = 1, need = 15, acc = 0; while (p >= acc + need) { acc += need; L++; need = 15 + 5 * (L - 1); } return {L, into: p - acc, need}; }
+const ACH = [
+  {id:'primeiro', name:'Primeiro passo', desc:'Complete sua primeira missão.', coins:10, icon:'swords', p:T => [T.missions, 1]},
+  {id:'hidratado', name:'Hidratado', desc:'Bata a meta de água em um dia.', coins:15, icon:'drop', p:T => [T.waterDays, 1]},
+  {id:'rio', name:'Rio que corre', desc:'Meta de água em 7 dias.', coins:40, icon:'drop', p:T => [T.waterDays, 7]},
+  {id:'vencido', name:'Dia vencido', desc:'Vença um dia com 4 das 5 missões básicas.', coins:15, icon:'flame', p:T => [T.wonDays, 1]},
+  {id:'perfeito', name:'Dia perfeito', desc:'Todas as missões no mesmo dia, treino incluso.', coins:30, icon:'star', p:T => [T.perfectDays, 1]},
+  {id:'pontual', name:'Pontual', desc:'20 missões cumpridas no horário.', coins:40, icon:'scroll', p:T => [T.onTime, 20]},
+  {id:'s3', name:'Aquecendo', desc:'Sequência de 3 dias.', coins:20, icon:'flame', p:T => [T.best, 3]},
+  {id:'s7', name:'Semana de ferro', desc:'Sequência de 7 dias.', coins:50, icon:'flame', p:T => [T.best, 7]},
+  {id:'s14', name:'Quinzena implacável', desc:'Sequência de 14 dias.', coins:80, icon:'flame', p:T => [T.best, 14]},
+  {id:'s30', name:'Mês lendário', desc:'Sequência de 30 dias.', coins:150, icon:'trophy', p:T => [T.best, 30]},
+  {id:'s100', name:'Cem dias', desc:'Sequência de 100 dias.', coins:500, icon:'trophy', p:T => [T.best, 100]},
+  {id:'tatame', name:'Semana de tatame', desc:'3 treinos de Jiu-Jitsu em 7 dias.', coins:40, icon:'belt', p:T => [T.jj7, 3]},
+  {id:'t10', name:'Dez treinos', desc:'Registre 10 treinos.', coins:40, icon:'dumb', p:T => [T.trains, 10]},
+  {id:'t50', name:'Cinquenta treinos', desc:'Registre 50 treinos.', coins:150, icon:'dumb', p:T => [T.trains, 50]},
+  {id:'n5', name:'Nível 5', desc:'Alcance o nível 5.', coins:30, icon:'shield', p:T => [T.L, 5]},
+  {id:'n10', name:'Nível 10', desc:'Alcance o nível 10.', coins:60, icon:'shield', p:T => [T.L, 10]},
+  {id:'n20', name:'Nível 20', desc:'Alcance o nível 20.', coins:120, icon:'trophy', p:T => [T.L, 20]},
+  {id:'n35', name:'Lenda', desc:'Alcance o nível 35.', coins:250, icon:'trophy', p:T => [T.L, 35]},
+  {id:'loja', name:'Merecido', desc:'Resgate sua primeira recompensa.', coins:10, icon:'chest', p:T => [T.redeemed, 1]}
+];
+
+/* ===== estado ===== */
+const DEF = {v:1, name:'André', settings:{waterGoal:8, cupMl:250, sound:true, times:{supAm:'07:00', wheyAm:'10:00', wheyPm:'15:00', supPm:'22:00', train:'19:00'}, waterTimes:['09:00','11:30','14:00','17:00','19:30']},
+  days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null,
+  rewards:[{id:'r1', name:'Uma hora de série ou jogo sem culpa', cost:40}, {id:'r2', name:'Açaí no fim de semana', cost:90}, {id:'r3', name:'Equipamento novo de treino', cost:400}], redeemed:[]};
+function merge(o) {
+  const s = Object.assign(clone(DEF), o || {});
+  s.settings = Object.assign(clone(DEF.settings), (o && o.settings) || {});
+  s.settings.times = Object.assign({}, DEF.settings.times, ((o && o.settings) || {}).times || {});
+  if (!Array.isArray(s.settings.waterTimes) || !s.settings.waterTimes.length) s.settings.waterTimes = DEF.settings.waterTimes.slice();
+  for (const k of ['days','unlocked','called','snooze']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
+  if (!Array.isArray(s.rewards)) s.rewards = clone(DEF.rewards);
+  if (!Array.isArray(s.redeemed)) s.redeemed = [];
+  return s;
+}
+function load() { try { const r = localStorage.getItem(KEY); if (r) return merge(JSON.parse(r)); } catch (e) {} return merge(null); }
+let S = load(), storageOk = true;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch (e) { storageOk = false; } mirror(); }
+function day(d) { const x = S.days[d] || (S.days[d] = {water:[], done:{}}); x.water = x.water || []; x.done = x.done || {}; return x; }
+function missionDone(id, d) { const D = S.days[d]; if (!D) return false; if (id === 'water') return (D.water || []).length >= S.settings.waterGoal; return !!(D.done && D.done[id]); }
+
+/* espelho do dia para o service worker saber o que já foi feito */
+function mirror() {
+  try {
+    const n = spNow(), D = S.days[n.date] || {}, done = {};
+    for (const m of M) done[m.id] = !!(D.done && D.done[m.id]);
+    done.water = (D.water || []).length >= S.settings.waterGoal; done.train = !!(D.done && D.done.train);
+    const r = indexedDB.open('rpgvr', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => { const db = r.result; const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put({date:n.date, done, name:S.name}, 'today'); tx.oncomplete = () => db.close(); };
+  } catch (e) {}
+}
+
+/* ===== cálculo derivado ===== */
+const zA = () => ({forca:0, resistencia:0, energia:0, disciplina:0});
+const addA = (a, b) => { for (const k in b) a[k] += b[k]; };
+function dayCalc(d) {
+  const D = S.days[d] || {}, done = D.done || {}, w = (D.water || []).length, g = S.settings.waterGoal;
+  const r = {xp:0, coins:0, attr:zA(), base:0, onTime:0, missions:0, water:w, waterGoal:false, train:null};
+  const wc = Math.min(w, g); r.xp += wc * WATER.xp; r.coins += wc;
+  if (w >= g) { r.xp += WATER.goalXp; r.coins += WATER.goalCoins; addA(r.attr, WATER.attr); r.base++; r.missions++; r.waterGoal = true; }
+  for (const m of M) { const c = done[m.id]; if (!c) continue; r.base++; r.missions++; r.xp += m.xp; r.coins += m.coins; addA(r.attr, m.attr); if (c.ot) { r.xp += 5; r.attr.disciplina += 1; r.onTime++; } }
+  const t = done.train; if (t) { const k = TRAIN.kinds[t.kind] || TRAIN.kinds.jj; r.xp += k.xp; r.coins += TRAIN.coins; addA(r.attr, k.attr); r.missions++; r.train = t.kind; }
+  r.won = r.base >= 4; r.perfect = r.base === 5 && !!t;
+  return r;
+}
+function computeAll() {
+  const today = spNow().date, ds = Object.keys(S.days).filter(d => d <= today).sort();
+  const T = {xp:0, coins:0, attr:zA(), missions:0, onTime:0, waterDays:0, trains:0, wonDays:0, perfectDays:0, best:0, per:{}, jjDates:[]};
+  let st = 0, prev = null, stY = 0;
+  for (const d of ds) {
+    const r = dayCalc(d);
+    if (!(prev && addDays(prev, 1) === d)) st = 0;
+    if (d === today) stY = st;
+    r.bonus = 0;
+    if (r.won) { st++; r.bonus = 25 + 5 * Math.min(st, 10); r.xp += r.bonus; r.coins += 10; r.attr.disciplina += 3; T.wonDays++; } else st = 0;
+    r.streak = st; T.per[d] = r; prev = d; T.best = Math.max(T.best, st);
+    T.xp += r.xp; T.coins += r.coins; addA(T.attr, r.attr); T.missions += r.missions; T.onTime += r.onTime;
+    if (r.waterGoal) T.waterDays++; if (r.train) { T.trains++; if (r.train === 'jj') T.jjDates.push(d); } if (r.perfect) T.perfectDays++;
+  }
+  const yest = addDays(today, -1), tr = T.per[today];
+  if (tr) T.streak = tr.won ? tr.streak : stY; else T.streak = prev === yest ? st : 0;
+  T.todayWon = !!(tr && tr.won); T.atRisk = !T.todayWon && T.streak > 0;
+  T.jj7 = 0; for (const d of T.jjDates) { const lo = addDays(d, -6); T.jj7 = Math.max(T.jj7, T.jjDates.filter(x => x >= lo && x <= d).length); }
+  T.L = lvl(T.xp).L; T.redeemed = S.redeemed.length;
+  T.achCoins = ACH.reduce((a, x) => a + (S.unlocked[x.id] ? x.coins : 0), 0);
+  T.balance = T.coins + T.achCoins - S.redeemed.reduce((a, x) => a + (x.cost || 0), 0);
+  return T;
+}
+
+/* ===== som, vibração, avisos ===== */
+let ac;
+function sfx(kind) {
+  if (!S.settings.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+    const seq = {ok:[[660,.08],[990,.12]], water:[[880,.05],[1175,.08]], call:[[523,.12],[659,.12],[784,.12],[1047,.28]], lvl:[[523,.1],[659,.1],[784,.1],[1047,.1],[1319,.35]], undo:[[440,.08],[330,.12]]}[kind] || [];
+    let t = ac.currentTime;
+    for (const [f, d] of seq) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02); t += d * .9; }
+  } catch (e) {}
+}
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+function toast(msg) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; $('#toasts').appendChild(el); setTimeout(() => el.remove(), 2600); }
+let dlgClose = null;
+function dialog(html, onBind) { $('#dlg').innerHTML = html; $('#ov').hidden = false; dlgClose = () => { $('#ov').hidden = true; $('#dlg').innerHTML = ''; }; if (onBind) onBind($('#dlg')); const f = $('#dlg').querySelector('button'); if (f) f.focus(); }
+function closeDlg() { if (dlgClose) dlgClose(); }
+function confirmDlg(title, text, okLabel, onOk, danger) {
+  dialog(`<h3 class="px">${esc(title)}</h3><p>${esc(text)}</p><div class="btns"><button class="ghost" data-a="no">Cancelar</button><button class="go ${danger ? 'danger' : ''}" data-a="ok">${esc(okLabel)}</button></div>`,
+    el => { el.querySelector('[data-a=no]').onclick = closeDlg; el.querySelector('[data-a=ok]').onclick = () => { closeDlg(); onOk(); }; });
+}
+
+/* ===== ações ===== */
+function act(fn) {
+  const b = computeAll(), bL = b.L, bWon = b.todayWon;
+  fn(); save();
+  const a = computeAll(); checkAch(a);
+  const a2 = computeAll(); render(a2);
+  if (a2.L > bL) levelUp(a2.L, tierOf(a2.L) > tierOf(bL));
+  else if (a2.todayWon && !bWon) { toast(`Dia vencido! Sequência de ${a2.streak} ${a2.streak === 1 ? 'dia' : 'dias'}`); }
+}
+function complete(id) {
+  const n = spNow(), m = M.find(x => x.id === id), ot = Math.abs(n.min - toMin(S.settings.times[id])) <= 60;
+  act(() => { day(n.date).done[id] = {t: Date.now(), ot}; });
+  sfx('ok'); buzz(30); toast(`+${m.xp + (ot ? 5 : 0)} XP${ot ? ' · no horário' : ''}`);
+}
+function undo(id, label) {
+  confirmDlg('Desfazer missão?', `${label} volta a ficar pendente e o XP sai da barra.`, 'Desfazer', () => { const n = spNow(); act(() => { delete day(n.date).done[id]; }); sfx('undo'); });
+}
+function water(delta) {
+  const n = spNow(), D = day(n.date), g = S.settings.waterGoal;
+  if (delta > 0) { if (D.water.length >= g + 6) { toast('Já passou bem da meta. Ótimo!'); return; }
+    act(() => { D.water.push(Date.now()); }); sfx('water'); buzz(20);
+    toast(D.water.length === g ? `Meta de água batida! +${WATER.goalXp + WATER.xp} XP` : D.water.length <= g ? `+${WATER.xp} XP · ${D.water.length} de ${g} copos` : 'Copo extra registrado');
+  } else if (D.water.length) { act(() => { D.water.pop(); }); sfx('undo'); }
+}
+function train(kind) {
+  const n = spNow(), k = TRAIN.kinds[kind];
+  act(() => { day(n.date).done.train = {t: Date.now(), kind}; });
+  sfx('ok'); buzz([40, 30, 40]); toast(`Treino registrado! +${k.xp} XP`);
+}
+function checkAch(T) {
+  const today = spNow().date; let got = [];
+  for (const a of ACH) { if (S.unlocked[a.id]) continue; const [c, g] = a.p(T); if (c >= g) { S.unlocked[a.id] = today; got.push(a); } }
+  if (got.length) { save(); setTimeout(() => got.forEach((a, i) => setTimeout(() => { toast(`Conquista: ${a.name} · +${a.coins} moedas`); }, i * 900)), 700); }
+}
+function levelUp(L, newTier) {
+  sfx('lvl'); buzz([60, 40, 60, 40, 120]);
+  const t = TIERS[tierOf(L)];
+  dialog(`<div class="heroMini">${heroSVG(tierOf(L))}</div><p class="px" style="margin:6px 0 0;color:var(--gold)">Subiu de nível!</p><div class="big px">Nível ${L}</div>
+    ${newTier ? `<div class="speech">Novo título: ${esc(t.name)}.<br>Novo visual: ${esc(t.look)}.</div>` : `<p>Seus atributos ficaram mais fortes. Continue assim, guerreiro.</p>`}
+    <div class="btns"><button class="go" data-a="ok">Bora!</button></div>`, el => { el.querySelector('[data-a=ok]').onclick = closeDlg; });
+}
+
+/* ===== chamados (lembretes) ===== */
+let reg = null, deferredInstall = null;
+function slotsToday() {
+  const t = S.settings.times, L = [];
+  for (const m of M) L.push({key:m.id, mission:m.id, min:toMin(t[m.id]), title:m.name, body:m.call, icon:m.icon});
+  S.settings.waterTimes.forEach((x, i) => { if (x) L.push({key:'water' + i, mission:'water', min:toMin(x), title:'Beber água', body:WATER_CALLS[i % WATER_CALLS.length], icon:'drop'}); });
+  if (t.train) L.push({key:'train', mission:'train', min:toMin(t.train), title:'Treinar', body:TRAIN.call, icon:'belt'});
+  return L.sort((a, b) => a.min - b.min);
+}
+function notifyNative(s) {
+  try { if (reg && 'Notification' in window && Notification.permission === 'granted') reg.showNotification('O RPG chama: ' + s.title, {body:s.body, tag:s.key, icon:'icons/icon-192.png', badge:'icons/icon-192.png', vibrate:[120, 60, 120], data:{url:'./?m=' + s.mission}}); } catch (e) {}
+}
+function callHero(s) {
+  if (document.visibilityState !== 'visible') { notifyNative(s); return; }
+  sfx('call'); buzz([120, 60, 120, 60, 200]);
+  const n = spNow(), k = n.date + '|' + s.key;
+  const isTimed = M.some(m => m.id === s.mission);
+  dialog(`<div class="heroMini">${heroSVG(tierOf(computeAll().L))}</div><p class="px" style="margin:6px 0 0;color:var(--gold)">O RPG chama!</p><h3 class="px">${esc(s.title)}</h3>
+    <div class="speech">${esc(s.body)}</div>
+    <div class="btns"><button class="ghost" data-a="later">Daqui a 15 min</button>${s.mission === 'train' ? `<button class="go" data-a="jj">Fui pro Jiu-Jitsu</button>` : `<button class="go" data-a="do">${s.mission === 'water' ? 'Bebi um copo' : 'Feito!'}</button>`}</div>`,
+    el => {
+      el.querySelector('[data-a=later]').onclick = () => { S.snooze[k] = Date.now() + 15 * 60000; delete S.called[k]; save(); closeDlg(); toast('Volto a chamar em 15 minutos'); };
+      const d = el.querySelector('[data-a=do],[data-a=jj]');
+      d.onclick = () => { closeDlg(); if (s.mission === 'water') water(1); else if (s.mission === 'train') train('jj'); else if (isTimed && !missionDone(s.mission, spNow().date)) complete(s.mission); };
+    });
+}
+function tick() {
+  const n = spNow();
+  if (n.date !== lastDate) { lastDate = n.date; render(); }
+  if (!$('#ov').hidden) return;
+  for (const s of slotsToday()) {
+    const k = n.date + '|' + s.key; if (S.called[k]) continue;
+    const snz = S.snooze[k]; if (snz && Date.now() < snz) continue;
+    const due = (n.min >= s.min && n.min < s.min + 60) || (snz && Date.now() >= snz);
+    if (due && !missionDone(s.mission, n.date)) { S.called[k] = 1; delete S.snooze[k]; save(); callHero(s); break; }
+  }
+}
+function pruneCalls() { const lim = addDays(spNow().date, -3); for (const o of [S.called, S.snooze]) for (const k of Object.keys(o)) if (k.slice(0, 10) < lim) delete o[k]; }
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function enableNotif() {
+  if (!('Notification' in window)) { toast(isIOS() && !isStandalone() ? 'No iPhone, instale o app na tela inicial primeiro.' : 'Este navegador não mostra notificações.'); return; }
+  let p; try { p = await Notification.requestPermission(); } catch (e) { p = 'denied'; }
+  if (p !== 'granted') { toast('Sem permissão. Os chamados aparecem só com o app aberto.'); render(); return; }
+  if (VAPID_PUBLIC_KEY && reg && reg.pushManager) {
+    try { const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC_KEY)}); S.pushSub = sub.toJSON(); save(); toast('Chamados ativados neste celular'); }
+    catch (e) { toast('Não consegui ligar o push: ' + e.message); }
+  } else toast('Notificações liberadas');
+  render();
+}
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+
+/* calendário .ics com alarmes diários (alternativa precisa aos chamados) */
+function makeICS() {
+  const n = spNow(), start = addDays(n.date, 1).replace(/-/g, ''), stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RPG Vida Real//PT-BR','CALSCALE:GREGORIAN','X-WR-CALNAME:RPG Vida Real','BEGIN:VTIMEZONE','TZID:America/Sao_Paulo','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:-0300','TZOFFSETTO:-0300','TZNAME:-03','END:STANDARD','END:VTIMEZONE'];
+  const clean = s => s.replace(/[,;\\]/g, m => '\\' + m);
+  for (const s of slotsToday()) {
+    const t = hhmm(s.min).replace(':', '') + '00';
+    L.push('BEGIN:VEVENT', `UID:rpgvr-${s.key}@rpg-vida-real`, `DTSTAMP:${stamp}`, `DTSTART;TZID=America/Sao_Paulo:${start}T${t}`, 'DURATION:PT10M', 'RRULE:FREQ=DAILY', `SUMMARY:${clean('Missão: ' + s.title)}`, `DESCRIPTION:${clean(s.body)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean('O RPG chama: ' + s.title)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+  }
+  L.push('END:VCALENDAR'); return L.join('\r\n') + '\r\n';
+}
+function download(name, text, type) {
+  try { const url = URL.createObjectURL(new Blob([text], {type})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); return true; } catch (e) { toast('Não consegui baixar o arquivo aqui.'); return false; }
+}
+
+/* ===== renderização ===== */
+let tab = 'missoes', selDay = null, lastDate = spNow().date;
+const TABS = [{id:'missoes', name:'Missões', icon:'swords'}, {id:'historico', name:'Histórico', icon:'scroll'}, {id:'conquistas', name:'Conquistas', icon:'trophy'}, {id:'loja', name:'Loja', icon:'chest'}, {id:'ajustes', name:'Ajustes', icon:'gear'}];
+const STARS = [[14,10],[30,22],[52,8],[70,18],[92,6],[118,16],[140,9],[184,14],[24,36],[60,32],[128,30],[150,40],[8,48],[176,44],[108,38],[44,46]];
+function scene(tier, L) {
+  const sky = [['#22306a','#43479a'],['#1c2560','#4b3d93'],['#141a4a','#5a3a8f'],['#110e3a','#7a3f78'],['#0b0928','#8f4a2b']][tier];
+  const aura = ['#6aa0ff','#6aa0ff','#8ad0ff','#f5c542','#ffe07a'][tier], aop = [0.12, 0.4, 0.5, 0.6, 0.75][tier];
+  const ns = [3, 6, 10, 14, 16][tier];
+  const stars = STARS.slice(0, ns).map(([x, y], i) => `<rect class="spk" style="animation-delay:${(i * .37) % 2}s" x="${x}" y="${y}" width="${i % 3 ? 1.5 : 2.5}" height="${i % 3 ? 1.5 : 2.5}" fill="#fff"/>`).join('');
+  const shoji = Array.from({length:11}, (_, i) => `<rect x="${i * 20 - 1}" y="52" width="2" height="58" fill="#3a3270"/>`).join('');
+  const tat = Array.from({length:6}, (_, i) => `<rect x="${i * 40 - (i % 2 ? 20 : 0)}" y="110" width="2" height="10" fill="#57703c"/>`).join('');
+  const spark = tier >= 3 ? [[62,52],[138,48],[70,92],[132,96],[100,30]].slice(0, tier >= 4 ? 5 : 3).map(([x, y], i) => `<g class="spk" style="animation-delay:${i * .4}s"><rect x="${x}" y="${y - 3}" width="1.5" height="7" fill="${aura}"/><rect x="${x - 3}" y="${y - .25}" width="7.5" height="1.5" fill="${aura}"/></g>`).join('') : '';
+  return `<svg class="scene pix" viewBox="0 0 200 120" role="img" aria-label="André em pixel art, kimono branco e faixa azul, nível ${L}">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
+  <radialGradient id="aura"><stop offset="0" stop-color="${aura}" stop-opacity="${aop}"/><stop offset="1" stop-color="${aura}" stop-opacity="0"/></radialGradient></defs>
+  <rect width="200" height="120" fill="url(#sky)"/>${stars}
+  <rect x="160" y="12" width="16" height="16" rx="8" fill="#f3e9c6"/>
+  <rect x="0" y="52" width="200" height="58" fill="#2b2556"/>${shoji}<rect x="0" y="52" width="200" height="3" fill="#463d86"/><rect x="0" y="80" width="200" height="2" fill="#3a3270"/>
+  <rect x="14" y="58" width="22" height="40" fill="#efe6cf"/><rect x="14" y="58" width="22" height="4" fill="#5b3a1f"/><rect x="14" y="94" width="22" height="4" fill="#5b3a1f"/><rect x="22" y="66" width="6" height="22" fill="${PAL.B}"/><rect x="22" y="76" width="6" height="2" fill="${PAL.b}"/>
+  <rect x="164" y="58" width="22" height="40" fill="#efe6cf"/><rect x="164" y="58" width="22" height="4" fill="#5b3a1f"/><rect x="164" y="94" width="22" height="4" fill="#5b3a1f"/><rect x="170" y="68" width="10" height="10" fill="${PAL.R}"/>
+  <rect x="0" y="108" width="200" height="12" fill="#7d9a5a"/><rect x="0" y="108" width="200" height="2" fill="#94b26c"/>${tat}
+  <ellipse class="aura" cx="100" cy="76" rx="${40 + tier * 6}" ry="${44 + tier * 5}" fill="url(#aura)"/>
+  <ellipse cx="100" cy="111" rx="17" ry="3" fill="#000" opacity=".35"/>
+  <g class="hero"><svg x="76" y="39" width="48" height="72" viewBox="0 0 20 30">${rects(heroGrid(tier))}</svg></g>${spark}
+  </svg>`;
+}
+function render(T = computeAll()) {
+  const lv = lvl(T.xp), tier = tierOf(lv.L);
+  $('#hero').innerHTML = scene(tier, lv.L) + `<div class="stat">
+    <div class="nameRow"><div><div class="name px">${esc(S.name)}</div><div class="title px">${esc(TIERS[tier].name)} · Faixa azul</div></div><div class="lv px">Nv ${lv.L}</div></div>
+    <div class="bar" role="progressbar" aria-label="Experiência" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.min(100, lv.into / lv.need * 100)}%"></i></div>
+    <div class="barTxt"><span class="px">XP ${lv.into} / ${lv.need}</span><span>faltam ${lv.need - lv.into} para o nível ${lv.L + 1}</span></div>
+    <div class="chips"><span class="chip">${icon('coin')}${T.balance} moedas</span><span class="chip" title="Sequência de dias">${icon('flame')}${T.streak} ${T.streak === 1 ? 'dia' : 'dias'}${T.atRisk ? ' · vença hoje' : ''}</span><span class="chip">${icon('trophy')}${Object.keys(S.unlocked).length}/${ACH.length}</span></div></div>`;
+  $('#attrs').innerHTML = ATTR.map(a => { const v = alvl(T.attr[a.id]); return `<div class="attr" style="--c:${a.c}"><div class="t">${icon(a.icon)}${a.name}<b class="px">${v.L}</b></div><div class="bar"><i style="width:${v.into / v.need * 100}%"></i></div></div>`; }).join('');
+  $('#nav').innerHTML = TABS.map(t => `<button data-tab="${t.id}" ${t.id === tab ? 'aria-current="page"' : ''}>${icon(t.icon)}${t.name}</button>`).join('');
+  $('#view').innerHTML = ({missoes:vMissoes, historico:vHist, conquistas:vAch, loja:vLoja, ajustes:vAjustes})[tab](T);
+}
+function vMissoes(T) {
+  const n = spNow(), D = S.days[n.date] || {water:[], done:{}}, r = T.per[n.date] || dayCalc(n.date), g = S.settings.waterGoal, w = (D.water || []).length;
+  const status = (key, min) => { if (missionDone(key, n.date)) return '<span class="tag ok">feito</span>'; if (n.min >= min && n.min < min + 60) return '<span class="tag now">agora</span>'; if (n.min >= min + 60) return '<span class="tag late">atrasada</span>'; return ''; };
+  let notice = '';
+  if ('Notification' in window && Notification.permission === 'default') notice = `<div class="card notice"><b class="px">Deixe o RPG te chamar</b><p class="small">Libere as notificações para receber o chamado de cada missão na hora certa.</p><button class="go" data-act="notif">Ativar chamados</button></div>`;
+  else if (isIOS() && !isStandalone()) notice = `<div class="card notice"><b class="px">Instale na tela inicial</b><p class="small">No iPhone os chamados só funcionam com o app instalado. Veja o passo a passo em Ajustes.</p><button class="ghost" data-tab="ajustes">Ver como instalar</button></div>`;
+  const late = M.filter(m => !missionDone(m.id, n.date) && n.min >= toMin(S.settings.times[m.id]) + 60);
+  const cards = M.map(m => { const done = D.done && D.done[m.id], min = toMin(S.settings.times[m.id]);
+    return `<div class="card m ${done ? 'done' : ''}" id="card-${m.id}"><div class="ic">${icon(m.icon)}</div><div class="mt"><div class="mn">${m.name}</div><div class="ms">${hhmm(min)} · +${m.xp} XP ${status(m.id, min)}${done ? `<span>às ${tsTime(done.t)}</span>` : ''}</div></div>
+    <button class="go" data-act="${done ? 'undo' : 'do'}" data-id="${m.id}">${done ? 'Feito' : 'Concluir'}</button></div>`; });
+  const waterCard = `<div class="card ${w >= g ? 'done' : ''}" id="card-water"><div class="m"><div class="ic">${icon('drop')}</div><div class="mt"><div class="mn">Beber água</div><div class="ms">${w} de ${g} copos · ${(w * S.settings.cupMl / 1000).toLocaleString('pt-BR')} de ${(g * S.settings.cupMl / 1000).toLocaleString('pt-BR')} L ${w >= g ? '<span class="tag ok">meta batida</span>' : ''}</div></div></div>
+    <div class="drops">${Array.from({length:Math.max(g, w)}, (_, i) => icon('drop', i < w ? '' : 'off')).join('')}</div>
+    <div class="row2"><button class="ghost" data-act="w-" aria-label="Tirar um copo">−1</button><button class="go" data-act="w+">+1 copo · +${WATER.xp} XP</button></div></div>`;
+  const tr = D.done && D.done.train;
+  const trainCard = `<div class="card ${tr ? 'done' : ''}" id="card-train"><div class="m"><div class="ic">${icon('belt')}</div><div class="mt"><div class="mn">Treinar</div><div class="ms">Missão bônus · +60 a +70 XP ${tr ? `<span class="tag ok">${esc(TRAIN.kinds[tr.kind].label)}</span>` : status('train', toMin(S.settings.times.train)).replace('atrasada', 'hoje?')}</div></div>${tr ? `<button class="go" data-act="undo" data-id="train">Feito</button>` : ''}</div>
+    ${tr ? '' : `<div class="row2"><button class="go" data-act="train" data-k="jj">Jiu-Jitsu</button><button class="ghost" data-act="train" data-k="gym">Outro treino</button></div>`}</div>`;
+  return `${notice}<h2 class="px">Missões de hoje</h2><p class="sub">${esc(dLong(n.date))}</p>
+    <div class="card"><div class="dayBar"><b class="px">${r.base}/5</b><div class="bar"><i style="width:${Math.min(100, r.base / 4 * 100)}%"></i></div><span class="small">${r.won ? 'Dia vencido!' : `faltam ${4 - r.base} para vencer`}</span></div>
+    <p class="small" style="margin:6px 0 0">${late.length ? `O RPG chamou e ainda falta: ${late.map(m => m.name.toLowerCase()).join(', ')}. Ainda dá tempo, só sem o bônus de horário.` : 'Vença o dia com 4 das 5 missões básicas. O treino é bônus e não quebra a sequência.'}</p></div>
+    ${waterCard}${cards.join('')}${trainCard}`;
+}
+function vHist(T) {
+  const today = spNow().date, sel = selDay || today, start = addDays(today, -dow(today) - 28);
+  const cells = Array.from({length:35}, (_, i) => { const d = addDays(start, i); if (d > today) return `<button class="fut" disabled aria-label="futuro"></button>`;
+    const r = T.per[d]; const lv = r ? Math.min(5, r.base) : 0;
+    return `<button class="l${lv} ${r && r.won ? 'won' : ''} ${r && r.train ? 'tr' : ''} ${d === sel ? 'sel' : ''}" data-day="${d}" aria-label="${esc(dLong(d))}">${+d.slice(8)}</button>`; }).join('');
+  const r = T.per[sel] || dayCalc(sel), D = S.days[sel] || {water:[], done:{}};
+  const items = [[`Água: ${(D.water || []).length} de ${S.settings.waterGoal} copos`, r.waterGoal ? 'meta batida' : 'não bateu']]
+    .concat(M.map(m => [m.name, D.done && D.done[m.id] ? `às ${tsTime(D.done[m.id].t)}${D.done[m.id].ot ? ' · no horário' : ''}` : 'não feito']))
+    .concat([[`Treino`, D.done && D.done.train ? TRAIN.kinds[D.done.train.kind].label : 'sem treino']]);
+  return `<h2 class="px">Histórico</h2>
+  <div class="nums"><div class="num"><b class="px">${T.streak}</b><span>sequência atual</span></div><div class="num"><b class="px">${T.best}</b><span>melhor sequência</span></div><div class="num"><b class="px">${T.wonDays}</b><span>dias vencidos</span></div><div class="num"><b class="px">${T.trains}</b><span>treinos registrados</span></div></div>
+  <div class="card"><div class="cal">${['D','S','T','Q','Q','S','S'].map(x => `<div class="h">${x}</div>`).join('')}${cells}</div>
+  <div class="legend"><span><i style="background:#2b2560"></i>poucas</span><span><i style="background:#a874ff"></i>todas</span><span><i style="border:2px solid var(--gold)"></i>dia vencido</span><span><i style="background:var(--blue)"></i>treino</span></div></div>
+  <div class="card"><b class="px">${esc(dLong(sel))}</b><span class="small"> · ${r.xp} XP${r.won ? ' · dia vencido' : ''}</span><ul class="log">${items.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join('')}</ul></div>`;
+}
+function vAch(T) {
+  return `<h2 class="px">Conquistas</h2><p class="sub">${Object.keys(S.unlocked).length} de ${ACH.length} desbloqueadas. Cada uma rende moedas para a loja.</p>
+  <div class="ach">${ACH.map(a => { const on = S.unlocked[a.id], [c, g] = a.p(T);
+    return `<div class="ac ${on ? 'on' : 'lock'}">${icon(a.icon)}<b class="px">${esc(a.name)}</b><span>${esc(a.desc)}</span><span style="color:var(--gold)">${on ? `Desbloqueada em ${on.slice(8, 10)}/${on.slice(5, 7)} · +${a.coins}` : `+${a.coins} moedas`}</span>${on ? '' : `<div class="pg"><i style="width:${Math.min(100, c / g * 100)}%"></i></div>`}</div>`; }).join('')}</div>`;
+}
+function vLoja(T) {
+  return `<h2 class="px">Loja de recompensas</h2><p class="sub">Você tem <b style="color:var(--gold)">${T.balance} moedas</b>. Recompensas da vida real, você que decide. Os itens abaixo são exemplos, edite à vontade.</p>
+  ${S.rewards.map(r => `<div class="card rw"><div class="ic">${icon('chest')}</div><div class="mt">${esc(r.name)}<small>${r.cost} moedas</small></div><button class="go" data-act="buy" data-id="${esc(r.id)}" ${T.balance < r.cost ? 'disabled' : ''}>Resgatar</button><button class="x" data-act="delr" data-id="${esc(r.id)}" aria-label="Remover recompensa">×</button></div>`).join('')}
+  <div class="card"><b class="px">Nova recompensa</b><form class="add" id="addR" style="margin-top:8px"><input name="n" placeholder="Ex.: pizza no sábado" maxlength="60" required aria-label="Nome da recompensa"><input name="c" type="number" min="1" max="9999" placeholder="Moedas" required aria-label="Custo em moedas"><button class="go">Adicionar</button></form></div>
+  ${S.redeemed.length ? `<div class="card"><b class="px">Resgatadas</b><ul class="log">${S.redeemed.slice(-10).reverse().map(x => `<li><span>${esc(x.name)}</span><span>${x.cost} · ${new Date(x.t).toLocaleDateString('pt-BR', {timeZone:TZ})}</span></li>`).join('')}</ul></div>` : ''}`;
+}
+function vAjustes() {
+  const st = S.settings, perm = 'Notification' in window ? Notification.permission : 'indisponível';
+  const permTxt = {granted:'liberadas', denied:'bloqueadas no navegador', default:'ainda não liberadas', 'indisponível':'indisponíveis neste navegador'}[perm];
+  const tl = {supAm:'Suplementos da manhã', wheyAm:'Whey da manhã', wheyPm:'Whey da tarde', supPm:'Suplementos da noite', train:'Treino'};
+  return `<h2 class="px">Ajustes</h2>
+  <div class="card set"><b class="px">Chamados do RPG</b>
+    <p class="small">Notificações ${permTxt}. Com o app aberto ou recém aberto, o herói te chama na hora da missão, com som e vibração. Ao abrir, as missões atrasadas aparecem marcadas.</p>
+    ${perm !== 'granted' ? `<button class="go" data-act="notif">Ativar chamados</button>` : ''}
+    ${S.pushSub ? `<p class="small">Chamados com o app fechado: ligados neste celular. Se pedirem, este é o código de inscrição:</p><textarea readonly id="subTxt">${esc(JSON.stringify(S.pushSub))}</textarea><div class="btns"><button class="ghost" data-act="copySub">Copiar código</button></div>` : `<p class="small">${VAPID_PUBLIC_KEY ? 'Toque em Ativar chamados para receber os avisos mesmo com o app fechado.' : 'Chamados com o app fechado: ainda não ligados nesta versão.'}</p>`}
+    <div class="tog"><span>Som e vibração</span><input type="checkbox" data-set="sound" ${st.sound ? 'checked' : ''} aria-label="Som e vibração"></div>
+    <div class="btns"><button class="ghost" data-act="testCall">Testar um chamado</button><button class="ghost" data-act="ics">Alarmes no calendário</button></div>
+    <p class="small">Alarmes no calendário baixa um arquivo com eventos diários nos horários das missões. Abra o arquivo no celular e adicione à agenda: o calendário toca na hora certa mesmo com o app fechado.</p></div>
+  <div class="card set"><b class="px">Horários das missões</b><div class="grid2">${Object.keys(tl).map(k => `<div><label for="t-${k}">${tl[k]}</label><input type="time" id="t-${k}" data-time="${k}" value="${esc(st.times[k])}"></div>`).join('')}</div>
+    <label>Lembretes de água</label><div class="grid2">${st.waterTimes.map((x, i) => `<input type="time" data-wtime="${i}" value="${esc(x)}" aria-label="Lembrete de água ${i + 1}">`).join('')}</div></div>
+  <div class="card set"><b class="px">Meta de água</b><div class="grid2"><div><label for="wg">Copos por dia</label><input id="wg" type="number" min="1" max="30" data-set="waterGoal" value="${st.waterGoal}"></div><div><label for="wm">ml por copo</label><input id="wm" type="number" min="50" max="1500" step="50" data-set="cupMl" value="${st.cupMl}"></div></div></div>
+  <div class="card set"><b class="px">Instalar no celular</b>
+    ${deferredInstall ? `<div class="btns"><button class="go" data-act="install">Instalar app</button></div>` : ''}
+    <p class="small" style="margin-bottom:0"><b>Android (Chrome):</b></p><ol class="steps small"><li>Abra o link do app no Chrome.</li><li>Toque nos três pontinhos e em Instalar app (ou Adicionar à tela inicial).</li><li>Abra pelo ícone novo e toque em Ativar chamados.</li></ol>
+    <p class="small" style="margin-bottom:0"><b>iPhone (Safari, iOS 16.4 ou mais novo):</b></p><ol class="steps small"><li>Abra o link do app no Safari.</li><li>Toque em Compartilhar e em Adicionar à Tela de Início.</li><li>Abra pelo ícone novo e toque em Ativar chamados.</li></ol></div>
+  <div class="card set"><b class="px">Backup do progresso</b><p class="small">O progresso fica salvo neste aparelho. Faça um backup de vez em quando para não perder nada se trocar de celular.${storageOk ? '' : ' Atenção: este navegador não está deixando salvar.'}</p>
+    <div class="btns"><button class="ghost" data-act="export">Baixar backup</button><button class="ghost" data-act="import">Restaurar backup</button></div>
+    <label for="nm">Nome do herói</label><input id="nm" data-set="name" value="${esc(S.name)}" maxlength="24">
+    <div class="btns"><button class="ghost danger" data-act="reset">Zerar progresso</button></div></div>`;
+}
+
+/* ===== eventos ===== */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { tab = b.dataset.tab; location.hash = tab; render(); window.scrollTo({top: tab === 'missoes' ? 0 : $('#view').offsetTop - 10}); return; }
+  if (b.dataset.day) { selDay = b.dataset.day; render(); return; }
+  const a = b.dataset.act; if (!a) return;
+  if (ac && ac.state === 'suspended') ac.resume();
+  const id = b.dataset.id;
+  if (a === 'do') complete(id);
+  else if (a === 'undo') undo(id, id === 'train' ? 'O treino' : M.find(m => m.id === id).name);
+  else if (a === 'w+') water(1);
+  else if (a === 'w-') water(-1);
+  else if (a === 'train') train(b.dataset.k);
+  else if (a === 'notif') enableNotif();
+  else if (a === 'testCall') { const s = slotsToday()[0]; callHero(Object.assign({}, s, {key:'teste'})); notifyNativeTest(); }
+  else if (a === 'ics') { download('rpg-vida-real-alarmes.ics', makeICS(), 'text/calendar'); }
+  else if (a === 'export') { const n = spNow(); download(`rpg-vida-real-backup-${n.date}.json`, JSON.stringify(S, null, 1), 'application/json'); }
+  else if (a === 'import') $('#importFile').click();
+  else if (a === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; render(); }); }
+  else if (a === 'copySub') { const t = $('#subTxt'); navigator.clipboard && navigator.clipboard.writeText(t.value).then(() => toast('Código copiado'), () => { t.select(); toast('Selecionei o código, copie com o menu'); }); }
+  else if (a === 'buy') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Resgatar recompensa?', `${r.name} por ${r.cost} moedas.`, 'Resgatar', () => { act(() => { S.redeemed.push({id:r.id, name:r.name, cost:r.cost, t:Date.now()}); }); sfx('lvl'); toast('Recompensa resgatada. Aproveite, você mereceu!'); }); }
+  else if (a === 'delr') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Remover recompensa?', r.name, 'Remover', () => { S.rewards = S.rewards.filter(x => x.id !== id); save(); render(); }, true); }
+  else if (a === 'reset') confirmDlg('Zerar todo o progresso?', 'Nível, histórico, conquistas e moedas voltam ao zero. Não dá para desfazer, a não ser com um backup.', 'Zerar tudo', () => { const keep = S.settings; S = merge(null); S.settings = keep; save(); render(); toast('Progresso zerado. Nova jornada!'); }, true);
+});
+function notifyNativeTest() { if (document.visibilityState === 'visible' && reg && 'Notification' in window && Notification.permission === 'granted') setTimeout(() => notifyNative({key:'teste', mission:'water', title:'Teste', body:'Assim chega o chamado do RPG no celular.'}), 600); }
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.time) { if (t.value) { S.settings.times[t.dataset.time] = t.value; save(); toast('Horário salvo'); } }
+  else if (t.dataset.wtime) { S.settings.waterTimes[+t.dataset.wtime] = t.value; save(); toast('Horário salvo'); }
+  else if (t.dataset.set === 'sound') { S.settings.sound = t.checked; save(); }
+  else if (t.dataset.set === 'waterGoal' || t.dataset.set === 'cupMl') { const v = Math.round(+t.value); if (v > 0) { S.settings[t.dataset.set] = v; save(); render(); } }
+  else if (t.dataset.set === 'name') { S.name = t.value.trim() || 'André'; save(); render(); }
+  else if (t.id === 'importFile' && t.files[0]) {
+    t.files[0].text().then(txt => { const o = JSON.parse(txt); if (!o || typeof o.days !== 'object') throw new Error('arquivo inválido');
+      confirmDlg('Restaurar backup?', `O progresso atual será trocado pelo do arquivo (${Object.keys(o.days).length} dias de histórico).`, 'Restaurar', () => { S = merge(o); save(); render(); toast('Backup restaurado'); }); })
+      .catch(() => toast('Não reconheci esse arquivo de backup')).finally(() => { t.value = ''; });
+  }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'addR') return; e.preventDefault();
+  const f = new FormData(e.target), n = String(f.get('n') || '').trim(), c = Math.round(+f.get('c'));
+  if (!n || !(c > 0)) return; S.rewards.push({id:'r' + Date.now().toString(36), name:n, cost:c}); save(); render(); toast('Recompensa adicionada');
+});
+$('#ov').addEventListener('click', e => { if (e.target.id === 'ov') closeDlg(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDlg(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); tick(); } });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (tab === 'ajustes') render(); });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.some(t => t.id === h) && h !== tab) { tab = h; render(); } });
+
+/* ===== início ===== */
+{ const h = location.hash.slice(1); if (TABS.some(t => t.id === h)) tab = h; }
+pruneCalls(); save(); checkAch(computeAll()); render();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { reg = r; return navigator.serviceWorker.ready; }).then(r => { reg = r; }).catch(() => {}); } catch (e) {}
+const qm = new URLSearchParams(location.search).get('m');
+if (qm) { tab = 'missoes'; render(); setTimeout(() => { const c = document.getElementById('card-' + qm); if (c) { c.scrollIntoView({block:'center', behavior:'smooth'}); c.classList.add('flash'); } }, 300); try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} }
+setInterval(tick, 20000); setTimeout(tick, 1500);
+}
+</script>
+</body>
+</html>

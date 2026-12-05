@@ -1,0 +1,54 @@
+name: Chamados do RPG
+on:
+  schedule:
+    - cron: '57 9 * * *'
+    - cron: '57 11 * * *'
+    - cron: '57 12 * * *'
+    - cron: '27 14 * * *'
+    - cron: '57 16 * * *'
+    - cron: '57 17 * * *'
+    - cron: '57 19 * * *'
+    - cron: '57 21 * * *'
+    - cron: '27 22 * * *'
+    - cron: '57 0 * * *'
+    - cron: '0 12 1 * *'   # mantém o agendamento vivo (o GitHub pausa crons sem atividade por 60 dias)
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Missão para testar (supAm, wheyAm, wheyPm, supPm, train, water0..water4)'
+        default: 'wheyAm'
+permissions:
+  contents: read
+jobs:
+  chamar:
+    if: github.event.schedule != '0 12 1 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-audit --no-fund web-push@3.6.7
+      - run: node scripts/enviar-chamado.mjs
+        env:
+          CRON: ${{ github.event.schedule }}
+          SLOT_OVERRIDE: ${{ inputs.slot }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTIONS: ${{ secrets.PUSH_SUBSCRIPTIONS }}
+  manter-vivo:
+    if: github.event.schedule == '0 12 1 * *'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          date -u +%Y-%m-%d > .keepalive
+          git config user.name "rpg-vida-real-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .keepalive
+          git commit -m "Mantém os chamados ativos" || exit 0
+          git push
