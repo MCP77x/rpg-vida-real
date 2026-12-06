@@ -714,6 +714,7 @@ function tplSummary(t) {
   if (t.water.on) L.push(`água (${t.water.goal} copos)`);
   t.missions.forEach(m => L.push(`${m.name.toLowerCase()} às ${m.time.replace(':00', 'h')}`));
   if (t.train.on) L.push('treino: ' + t.train.kinds.map(k => k.label).join(' ou '));
+  if (t.quest && t.quest.on) L.push('desafio da semana: técnica no rola');
   return cap(L.join(', ')) + '.';
 }
 function vWizard() {
