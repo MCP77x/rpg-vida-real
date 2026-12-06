@@ -174,6 +174,17 @@ select{font:inherit;font-size:15px;color:var(--ink);background:var(--bg2);border
 .icb svg{width:28px;height:28px}
 .trow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .trow input{flex:1}
+.quest label{display:block;font-size:13px;font-weight:800;color:var(--mut);margin:12px 0 4px}
+.qs{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);border-radius:0;background:none}
+.qs .mt{flex:1}.qs .mn{font-weight:800;font-size:15px;line-height:1.25}.qs .ms{color:var(--mut);font-size:13px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px}
+.qs.done{background:none;border-color:var(--line)}.qs.done .mn{color:#8ff0bf}
+.qs button{flex:none;min-width:84px}
+.qnote{margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
+.qnote .seg button{min-height:38px;font-size:13px}
+form#addNote{grid-template-columns:minmax(0,1fr) auto;margin-top:8px}form#addNote .go{grid-column:auto}
+.qh{padding:8px 0;border-top:1px solid var(--line)}.qh .ms{font-size:14px;color:var(--mut)}.qh .ms b{color:var(--ink)}
+button.link{background:none;border:0;padding:0;color:var(--gold);font-weight:800;text-decoration:underline;font-size:inherit;min-height:0;box-shadow:none}
+.mrow.qrow{grid-template-columns:minmax(0,1fr) 44px}.mrow .r2.q2{grid-template-columns:minmax(0,1fr) 110px}
 @media (max-width:380px){.heroEd{grid-template-columns:76px minmax(0,1fr)}.mrow .r2{grid-template-columns:1fr 1fr}.mrow .r2 select:last-child{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:360px){.go{min-width:88px}.name{font-size:24px}}
@@ -326,6 +337,16 @@ const WATER_CALLS = [() => `${cap(G())}, hidrate-se. Um copo d’água agora.`, 
 const TRAIN_COINS = 10;
 const trainCall = () => `O tatame te espera. Hoje tem treino, ${G()}?`;
 const missionCall = m => (m.call || `Hora da missão: ${m.name}. Bora, {g}!`).replace('{g}', G());
+const QUEST = {noteXp:10, noteCoins:3, noteMax:3, stepCoins:15, bonusXp:80, bonusCoins:30, bonusAttr:{disciplina:4, forca:2, resistencia:2}};
+const QUEST_BJJ = {on:true, title:'Técnica da semana', steps:[
+  {id:'q1', name:'Treino 1: chegar na posição de entrada', desc:'Pelo menos 3 vezes no rola, mesmo sem finalizar.', xp:40, attr:{forca:1, disciplina:2}},
+  {id:'q2', name:'Treino 2: tentar a técnica no rola', desc:'Pelo menos 5 tentativas, de preferência com parceiro de faixa igual ou menor, rolando mais leve.', xp:50, attr:{forca:2, disciplina:2}},
+  {id:'q3', name:'Treino 3: encaixar contra quem rola forte', desc:'Pelo menos 1 vez contra parceiro rolando forte.', xp:70, attr:{forca:3, resistencia:2, disciplina:1}},
+  {id:'q4', name:'Levar a dúvida ao professor', desc:'O ponto onde você mais travou na semana.', xp:30, attr:{disciplina:3}}]};
+const QUEST_OFF = {on:false, title:'Desafio da semana', steps:[]};
+const NOTE_CATS = ['Pegada', 'Timing', 'Reação do parceiro', 'Outro'];
+const weekOf = ds => addDays(ds, -((dow(ds) + 6) % 7));
+const wkLabel = w => { const e = addDays(w, 6), f = ds => +ds.slice(8) + (ds.slice(5, 7) !== e.slice(5, 7) ? '/' + ds.slice(5, 7) : ''); return `${f(w)} a ${+e.slice(8)}/${e.slice(5, 7)}`; };
 const TPL = {
   treino: {name:'Suplementos e treino', missions:[
     {id:'supAm',  name:'Suplementos da manhã', time:'07:00', xp:25, attr:{energia:2, disciplina:1}, icon:'pill',   call:'O sol nasceu, {g}. Os suplementos da manhã estão esperando.'},
@@ -333,7 +354,7 @@ const TPL = {
     {id:'wheyPm', name:'Whey da tarde',        time:'15:00', xp:20, attr:{forca:2, resistencia:1},  icon:'shaker', call:'Metade do dia vencida. Segundo whey, para chegar inteiro no tatame.'},
     {id:'supPm',  name:'Suplementos da noite', time:'22:00', xp:25, attr:{energia:2, disciplina:1}, icon:'moon',   call:'Antes de descansar, os suplementos da noite. Última missão do dia.'}],
     water:{on:true, goal:8, cupMl:250, times:['09:00','11:30','14:00','17:00','19:30']},
-    train:{on:true, time:'19:00', kinds:[{id:'jj', label:'Jiu-Jitsu', xp:70, attr:{forca:3, resistencia:3, disciplina:2}}, {id:'gym', label:'Outro treino', xp:60, attr:{forca:4, resistencia:2, disciplina:1}}]}},
+    train:{on:true, time:'19:00', kinds:[{id:'jj', label:'Jiu-Jitsu', xp:70, attr:{forca:3, resistencia:3, disciplina:2}}, {id:'gym', label:'Outro treino', xp:60, attr:{forca:4, resistencia:2, disciplina:1}}]}, quest:QUEST_BJJ},
   saude: {name:'Rotina saudável', missions:[
     {id:'cafe',    name:'Café da manhã de verdade', time:'08:00', xp:20, attr:{energia:2, disciplina:1}, icon:'apple'},
     {id:'mexer',   name:'Caminhada ou exercício',   time:'18:00', xp:30, attr:{resistencia:2, disciplina:1}, icon:'run'},
@@ -383,16 +404,18 @@ const ACH = [
   {id:'n10', name:'Nível 10', desc:'Alcance o nível 10.', coins:60, icon:'shield', p:T => [T.L, 10]},
   {id:'n20', name:'Nível 20', desc:'Alcance o nível 20.', coins:120, icon:'trophy', p:T => [T.L, 20]},
   {id:'n35', name:'Lenda', desc:'Alcance o nível 35.', coins:250, icon:'trophy', p:T => [T.L, 35]},
+  {id:'q1w', name:'Técnica afiada', desc:'Complete um desafio da semana.', coins:40, icon:'belt', p:T => [T.questWeeks, 1]},
+  {id:'q4w', name:'Mês de técnica', desc:'Complete 4 desafios da semana.', coins:120, icon:'belt', p:T => [T.questWeeks, 4]},
   {id:'loja', name:'Merecido', desc:'Resgate sua primeira recompensa.', coins:10, icon:'chest', p:T => [T.redeemed, 1]}
 ];
 
 /* ===== estado ===== */
 const DEF_REWARDS = [{id:'r1', name:'Uma hora de série ou jogo sem culpa', cost:40}, {id:'r2', name:'Açaí no fim de semana', cost:90}, {id:'r3', name:'Equipamento novo de treino', cost:400}];
-function fresh() { return {v:2, setup:false, name:'', hero:clone(HERO_DEF), missions:[], water:clone(TPL.zero.water), train:clone(TPL.zero.train), settings:{sound:true}, days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null, rewards:clone(DEF_REWARDS), redeemed:[]}; }
-function applyTpl(s, k) { const t = TPL[k] || TPL.zero; s.missions = clone(t.missions); s.water = clone(t.water); s.train = clone(t.train); }
+function fresh() { return {v:2, setup:false, name:'', hero:clone(HERO_DEF), missions:[], water:clone(TPL.zero.water), train:clone(TPL.zero.train), settings:{sound:true}, days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null, rewards:clone(DEF_REWARDS), redeemed:[], quest:clone(QUEST_OFF), weeks:{}}; }
+function applyTpl(s, k) { const t = TPL[k] || TPL.zero; s.missions = clone(t.missions); s.water = clone(t.water); s.train = clone(t.train); s.quest = clone(t.quest || QUEST_OFF); }
 function merge(o) {
   const s = fresh(); if (!o || typeof o !== 'object') return s;
-  for (const k of ['name', 'days', 'unlocked', 'called', 'snooze', 'pushSub', 'rewards', 'redeemed']) if (k in o) s[k] = o[k];
+  for (const k of ['name', 'days', 'unlocked', 'called', 'snooze', 'pushSub', 'rewards', 'redeemed', 'weeks']) if (k in o) s[k] = o[k];
   if (!o.v || o.v < 2) {
     /* versão 1: era o app só do André, vira o perfil dele com as opções de antes */
     const st = o.settings || {}, t = Object.assign({supAm:'07:00', wheyAm:'10:00', wheyPm:'15:00', supPm:'22:00', train:'19:00'}, st.times || {});
@@ -407,6 +430,8 @@ function merge(o) {
     if (o.water && typeof o.water === 'object') Object.assign(s.water, o.water);
     if (o.train && typeof o.train === 'object') Object.assign(s.train, o.train);
     if (o.settings && typeof o.settings === 'object') Object.assign(s.settings, o.settings);
+    if (o.quest && typeof o.quest === 'object') s.quest = Object.assign(clone(QUEST_OFF), o.quest);
+    else if (s.train.kinds.some(k => k.id === 'jj')) s.quest = clone(QUEST_BJJ); /* perfil de Jiu-Jitsu ganha o desafio da técnica */
   }
   if (!Array.isArray(s.water.times)) s.water.times = [];
   s.water.goal = Math.max(1, Math.round(+s.water.goal) || 8); s.water.cupMl = Math.max(50, Math.round(+s.water.cupMl) || 250);
@@ -414,6 +439,9 @@ function merge(o) {
   for (const k of ['days', 'unlocked', 'called', 'snooze']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   if (!Array.isArray(s.rewards)) s.rewards = clone(DEF_REWARDS);
   if (!Array.isArray(s.redeemed)) s.redeemed = [];
+  if (!s.weeks || typeof s.weeks !== 'object') s.weeks = {};
+  if (!Array.isArray(s.quest.steps)) s.quest.steps = [];
+  s.quest.steps = s.quest.steps.filter(x => x && x.id).map(x => Object.assign({name:'Meta', desc:'', xp:40, attr:{disciplina:2}}, x));
   if (typeof s.name !== 'string') s.name = '';
   s.v = 2; return s;
 }
@@ -423,6 +451,8 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk 
 const activeM = () => S.missions.filter(m => !m.off).sort((a, b) => toMin(a.time) - toMin(b.time));
 const baseTotal = () => activeM().length + (S.water.on ? 1 : 0);
 const needOf = t => Math.max(1, Math.round(t * 0.8));
+function week(w) { const x = S.weeks[w] || (S.weeks[w] = {tech:'', done:{}, notes:[]}); x.done = x.done || {}; x.notes = x.notes || []; if (typeof x.tech !== 'string') x.tech = ''; return x; }
+const questAllDone = W => S.quest.steps.length > 0 && S.quest.steps.every(q => W.done[q.id]);
 function updTot() { const d = S.days[spNow().date]; if (d) d.tot = baseTotal(); }
 function day(d) { const x = S.days[d] || (S.days[d] = {water:[], done:{}, tot:baseTotal()}); x.water = x.water || []; x.done = x.done || {}; return x; }
 function missionDone(id, d) { const D = S.days[d]; if (!D) return false; if (id === 'water') return (D.water || []).length >= S.water.goal; return !!(D.done && D.done[id]); }
@@ -472,6 +502,11 @@ function computeAll() {
   if (tr) T.streak = tr.won ? tr.streak : stY; else T.streak = prev === yest ? st : 0;
   T.todayWon = !!(tr && tr.won); T.atRisk = !T.todayWon && T.streak > 0;
   T.tr7 = 0; for (const d of T.trDates) { const lo = addDays(d, -6); T.tr7 = Math.max(T.tr7, T.trDates.filter(x => x >= lo && x <= d).length); }
+  T.questWeeks = 0; const cw = weekOf(today);
+  for (const w of Object.keys(S.weeks)) { if (w > cw) continue; const W = S.weeks[w] || {};
+    for (const e of Object.values(W.done || {})) { T.xp += +e.xp || 0; T.coins += QUEST.stepCoins; addA(T.attr, e.attr || {}); }
+    const nn = Math.min((W.notes || []).length, QUEST.noteMax); T.xp += nn * QUEST.noteXp; T.coins += nn * QUEST.noteCoins; T.attr.disciplina += nn;
+    if (W.bonus) { T.xp += QUEST.bonusXp; T.coins += QUEST.bonusCoins; addA(T.attr, QUEST.bonusAttr); T.questWeeks++; } }
   T.L = lvl(T.xp).L; T.redeemed = S.redeemed.length;
   T.achCoins = ACH.reduce((a, x) => a + (S.unlocked[x.id] ? x.coins : 0), 0);
   T.balance = T.coins + T.achCoins - S.redeemed.reduce((a, x) => a + (x.cost || 0), 0);
@@ -528,6 +563,19 @@ function train(kind) {
   act(() => { day(n.date).done.train = {t: Date.now(), kind}; });
   sfx('ok'); buzz([40, 30, 40]); toast(`Treino registrado! +${k.xp} XP`);
 }
+function qdo(id) {
+  const n = spNow(), w = weekOf(n.date), W = week(w), q = S.quest.steps.find(x => x.id === id); if (!q) return;
+  if (!W.tech.trim()) { toast('Escolha a técnica da semana primeiro'); const el = $('#qtech'); if (el) el.focus(); return; }
+  let bonus = false;
+  act(() => { W.done[id] = {t: Date.now(), xp: +q.xp || 0, attr: clone(q.attr || {}), name: q.name}; if (questAllDone(W) && !W.bonus) { W.bonus = {t: Date.now()}; bonus = true; } });
+  sfx(bonus ? 'lvl' : 'ok'); buzz([40, 30, 40]);
+  toast(bonus ? `Desafio da semana completo! +${QUEST.bonusXp} XP e ${QUEST.bonusCoins} moedas` : `+${+q.xp || 0} XP · ${q.name.split(':')[0]}`);
+}
+function qundo(id) {
+  const w = weekOf(spNow().date), W = week(w), e = W.done[id]; if (!e) return;
+  confirmDlg('Desfazer meta?', `${e.name} volta a ficar pendente e o XP sai da barra.`, 'Desfazer', () => { act(() => { delete W.done[id]; if (!questAllDone(W)) delete W.bonus; }); sfx('undo'); });
+}
+let noteCat = 0;
 function checkAch(T) {
   const today = spNow().date; let got = [];
   for (const a of ACH) { if (S.unlocked[a.id]) continue; const [c, g] = a.p(T); if (c >= g) { S.unlocked[a.id] = today; got.push(a); } }
@@ -697,7 +745,25 @@ function vMissoes(T) {
   return `${notice}<h2 class="px">Missões de hoje</h2><p class="sub">${esc(dLong(n.date))}</p>
     <div class="card"><div class="dayBar"><b class="px">${r.base}/${tot}</b><div class="bar"><i style="width:${Math.min(100, r.base / need * 100)}%"></i></div><span class="small">${r.won ? 'Dia vencido!' : `faltam ${Math.max(0, need - r.base)} para vencer`}</span></div>
     <p class="small" style="margin:6px 0 0">${esc(help)}</p></div>
-    ${waterCard}${cards.join('')}${trainCard}`;
+    ${waterCard}${cards.join('')}${trainCard}${vQuest(n.date)}`;
+}
+function vQuest(today) {
+  if (!S.quest.on || !S.quest.steps.length) return '';
+  const w = weekOf(today), W = S.weeks[w] || {tech:'', done:{}, notes:[]}, Q = S.quest, nd = Q.steps.filter(q => W.done[q.id]).length, ns = (W.notes || []).length;
+  const prev = S.weeks[addDays(w, -7)], pt = prev && prev.tech && !W.tech ? prev.tech : '';
+  const steps = Q.steps.map(q => { const e = W.done[q.id];
+    return `<div class="qs ${e ? 'done' : ''}"><div class="mt"><div class="mn">${esc(q.name)}</div><div class="ms">${q.desc ? esc(q.desc) + ' · ' : ''}+${+q.xp || 0} XP${e ? ` <span class="tag ok">feito ${new Date(e.t).toLocaleDateString('pt-BR', {weekday:'short', timeZone:TZ}).replace('.', '')}</span>` : ''}</div></div>
+      <button class="${e ? 'go' : 'ghost'}" data-act="${e ? 'qundo' : 'qdo'}" data-id="${esc(q.id)}">${e ? 'Feito' : 'Cumpri'}</button></div>`; }).join('');
+  const notes = (W.notes || []).slice().reverse().map(x => `<li><span><b>${esc(x.cat)}:</b> ${esc(x.txt)}</span><span>${new Date(x.t).toLocaleDateString('pt-BR', {weekday:'short', timeZone:TZ}).replace('.', '')}</span></li>`).join('');
+  return `<h2 class="px" style="margin-top:22px">Desafio da semana</h2><p class="sub">Semana de ${esc(wkLabel(w))} · zera toda segunda</p>
+  <div class="card quest ${W.bonus ? 'done' : ''}" id="card-quest"><div class="m"><div class="ic">${icon('belt')}</div><div class="mt"><div class="mn">${esc(Q.title)}</div><div class="ms">${nd} de ${Q.steps.length} metas · bônus de +${QUEST.bonusXp} XP e ${QUEST.bonusCoins} moedas ao completar ${W.bonus ? '<span class="tag ok">completo</span>' : ''}</div></div></div>
+    <label for="qtech">Técnica da semana</label><input id="qtech" data-qtech value="${esc(W.tech || '')}" maxlength="50" placeholder="${pt ? 'Semana passada: ' + esc(pt) : 'Ex.: raspagem de gancho'}">
+    <p class="small" style="margin:6px 0 4px">Uma técnica só, a mesma nos 3 treinos. O foco é executar no rola, não no drill.${pt ? ` <button class="link" data-act="qkeep">Manter ${esc(pt)}</button>` : ''}</p>
+    ${steps}
+    <div class="qnote"><b class="px">Diário do rola</b><p class="small" style="margin:4px 0 6px">Depois de cada rola, uma linha sobre onde travou. +${QUEST.noteXp} XP nas ${QUEST.noteMax} primeiras da semana.</p>
+      <div class="seg">${NOTE_CATS.map((c, i) => `<button class="${noteCat === i ? 'on' : ''}" data-act="qcat" data-i="${i}" aria-pressed="${noteCat === i}">${c}</button>`).join('')}</div>
+      <form class="add" id="addNote"><input name="t" maxlength="120" required placeholder="Onde travou? Ex.: perdi a pegada na manga" aria-label="Onde travou no rola"><button class="go">Anotar</button></form>
+      ${notes ? `<ul class="log">${notes}</ul>` : ''}${ns ? '' : ''}</div></div>`;
 }
 function vHist(T) {
   const today = spNow().date, sel = selDay || today, start = addDays(today, -dow(today) - 28);
@@ -713,7 +779,15 @@ function vHist(T) {
   <div class="nums"><div class="num"><b class="px">${T.streak}</b><span>sequência atual</span></div><div class="num"><b class="px">${T.best}</b><span>melhor sequência</span></div><div class="num"><b class="px">${T.wonDays}</b><span>dias vencidos</span></div><div class="num"><b class="px">${T.trains}</b><span>treinos registrados</span></div></div>
   <div class="card"><div class="cal">${['D','S','T','Q','Q','S','S'].map(x => `<div class="h">${x}</div>`).join('')}${cells}</div>
   <div class="legend"><span><i style="background:#2b2560"></i>poucas</span><span><i style="background:#a874ff"></i>todas</span><span><i style="border:2px solid var(--gold)"></i>dia vencido</span><span><i style="background:var(--blue)"></i>treino</span></div></div>
-  <div class="card"><b class="px">${esc(dLong(sel))}</b><span class="small"> · ${r.xp} XP${r.won ? ' · dia vencido' : ''}</span><ul class="log">${items.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join('')}</ul></div>`;
+  <div class="card"><b class="px">${esc(dLong(sel))}</b><span class="small"> · ${r.xp} XP${r.won ? ' · dia vencido' : ''}</span><ul class="log">${items.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join('')}</ul></div>
+  ${vQuestHist()}`;
+}
+function vQuestHist() {
+  const ws = Object.keys(S.weeks).filter(w => { const W = S.weeks[w]; return W && (W.tech || Object.keys(W.done || {}).length || (W.notes || []).length); }).sort().reverse().slice(0, 8);
+  if (!ws.length) return '';
+  return `<div class="card"><b class="px">Desafios da semana</b>${ws.map(w => { const W = S.weeks[w], d = Object.values(W.done || {});
+    return `<div class="qh"><div class="ms"><b>${esc(wkLabel(w))}</b> · ${esc(W.tech || 'sem técnica')} · ${d.length} ${d.length === 1 ? 'meta' : 'metas'}${W.bonus ? ' · completo' : ''}</div>
+      ${(W.notes || []).length ? `<ul class="log">${W.notes.map(x => `<li><span><b>${esc(x.cat)}:</b> ${esc(x.txt)}</span><span>${new Date(x.t).toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit', timeZone:TZ})}</span></li>`).join('')}</ul>` : ''}</div>`; }).join('')}</div>`;
 }
 function vAch(T) {
   return `<h2 class="px">Conquistas</h2><p class="sub">${Object.keys(S.unlocked).length} de ${ACH.length} desbloqueadas. Cada uma rende moedas para a loja.</p>
@@ -750,6 +824,13 @@ function vAjustes() {
     ${TR.on ? `<label for="tt">Horário do chamado</label><input id="tt" type="time" data-time="train" value="${esc(TR.time || '')}">
     <label>Tipos de treino</label>${TR.kinds.map((k, i) => `<div class="trow"><input data-kname="${i}" value="${esc(k.label)}" maxlength="24" aria-label="Tipo de treino ${i + 1}">${TR.kinds.length > 1 ? `<button class="x" data-act="kdel" data-i="${i}" aria-label="Remover ${esc(k.label)}">×</button>` : ''}</div>`).join('')}
     ${TR.kinds.length < 3 ? '<div class="btns"><button class="ghost" data-act="kadd">+ Tipo de treino</button></div>' : ''}` : ''}</div>
+  <div class="card set"><b class="px">Desafio da semana</b>
+    <div class="tog"><span>Metas semanais</span><input type="checkbox" data-set="questOn" ${S.quest.on ? 'checked' : ''} aria-label="Metas semanais"></div>
+    ${S.quest.on ? `<label for="qt">Nome do desafio</label><input id="qt" data-set="questTitle" value="${esc(S.quest.title)}" maxlength="40">
+    <p class="small">Metas que zeram toda segunda. Completar todas dá +${QUEST.bonusXp} XP e ${QUEST.bonusCoins} moedas.</p>
+    ${S.quest.steps.map(q => { const id = esc(q.id); return `<div class="mrow qrow"><input data-qf="name" data-id="${id}" value="${esc(q.name)}" maxlength="60" aria-label="Nome da meta"><button class="x" data-act="qdel" data-id="${id}" aria-label="Remover ${esc(q.name)}">×</button>
+      <div class="r2 q2"><input data-qf="desc" data-id="${id}" value="${esc(q.desc || '')}" maxlength="120" placeholder="Detalhe (opcional)" aria-label="Detalhe da meta"><select data-qf="xp" data-id="${id}" aria-label="XP da meta">${[20, 30, 40, 50, 60, 70, 80, 100, +q.xp || 40].filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b).map(x => `<option value="${x}" ${x === (+q.xp || 40) ? 'selected' : ''}>+${x} XP</option>`).join('')}</select></div></div>`; }).join('') || '<p class="small">Nenhuma meta ainda.</p>'}
+    <div class="btns">${S.quest.steps.length < 6 ? '<button class="ghost" data-act="qadd">+ Meta</button>' : ''}<button class="ghost" data-act="qbjj">Usar modelo de técnica no Jiu-Jitsu</button></div>` : '<div class="btns"><button class="ghost" data-act="qbjj">Ligar com o modelo de técnica no Jiu-Jitsu</button></div>'}</div>
   <div class="card set"><b class="px">Chamados do RPG</b>
     <p class="small">Notificações ${permTxt}. Com o app aberto ou recém aberto, o herói te chama na hora da missão, com som e vibração. Ao abrir, as missões atrasadas aparecem marcadas.</p>
     ${perm !== 'granted' ? `<button class="go" data-act="notif">Ativar chamados</button>` : ''}
@@ -800,7 +881,7 @@ document.addEventListener('click', e => {
   else if (a === 'buy') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Resgatar recompensa?', `${r.name} por ${r.cost} moedas.`, 'Resgatar', () => { act(() => { S.redeemed.push({id:r.id, name:r.name, cost:r.cost, t:Date.now()}); }); sfx('lvl'); toast('Recompensa resgatada. Aproveite, você mereceu!'); }); }
   else if (a === 'delr') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Remover recompensa?', r.name, 'Remover', () => { S.rewards = S.rewards.filter(x => x.id !== id); save(); render(); }, true); }
   else if (a === 'reset') confirmDlg('Zerar todo o progresso?', 'Nível, histórico, conquistas e moedas voltam ao zero. Herói e missões continuam como estão. Não dá para desfazer, a não ser com um backup.', 'Zerar tudo', () => {
-    const keep = {setup:true, name:S.name, hero:S.hero, missions:S.missions.filter(m => !m.off), water:S.water, train:S.train, settings:S.settings, rewards:S.rewards, pushSub:S.pushSub};
+    const keep = {setup:true, name:S.name, hero:S.hero, missions:S.missions.filter(m => !m.off), water:S.water, train:S.train, quest:S.quest, settings:S.settings, rewards:S.rewards, pushSub:S.pushSub};
     S = Object.assign(merge(null), keep); save(); render(); toast('Progresso zerado. Nova jornada!'); }, true);
   else if (a === 'restart') confirmDlg('Recomeçar do zero?', 'Apaga herói, missões e todo o progresso deste aparelho e volta para a tela de criar o herói. Não dá para desfazer, a não ser com um backup.', 'Recomeçar', () => {
     S = merge(null); wiz = {step:1, name:'', hero:clone(HERO_DEF), tpl:'saude'}; tab = 'missoes'; save(); render(); window.scrollTo({top:0}); }, true);
@@ -827,6 +908,13 @@ document.addEventListener('click', e => {
   else if (a === 'wadd') { if (S.water.times.length < 8) { S.water.times.push('12:00'); cfgChanged(); } }
   else if (a === 'wdel') { S.water.times.splice(i, 1); cfgChanged(); }
   else if (a === 'kadd') { if (S.train.kinds.length < 3) { S.train.kinds.push({id:'k' + Date.now().toString(36), label:'Novo treino', xp:60, attr:{forca:3, resistencia:2, disciplina:1}}); cfgChanged(); } }
+  else if (a === 'qdo') qdo(id);
+  else if (a === 'qundo') qundo(id);
+  else if (a === 'qcat') { noteCat = i; document.querySelectorAll('[data-act="qcat"]').forEach(x => { const on = +x.dataset.i === i; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }
+  else if (a === 'qkeep') { const w = weekOf(spNow().date), p = S.weeks[addDays(w, -7)]; if (p && p.tech) { week(w).tech = p.tech; save(); render(); toast('Mesma técnica da semana passada'); } }
+  else if (a === 'qadd') { if (S.quest.steps.length < 6) { const nid = 'q' + Date.now().toString(36); S.quest.steps.push({id:nid, name:'Nova meta', desc:'', xp:40, attr:{disciplina:2, forca:1}}); cfgChanged('Meta adicionada'); setTimeout(() => { const el = document.querySelector(`[data-qf="name"][data-id="${nid}"]`); if (el) { el.focus(); el.select(); } }, 50); } }
+  else if (a === 'qdel') { const q = S.quest.steps.find(x => x.id === id); if (!q) return; confirmDlg('Remover meta?', `${q.name} sai do desafio. O XP que ela já deu continua.`, 'Remover', () => { S.quest.steps = S.quest.steps.filter(x => x.id !== id); cfgChanged('Meta removida'); }, true); }
+  else if (a === 'qbjj') { const go = () => { S.quest = clone(QUEST_BJJ); cfgChanged('Desafio de técnica no Jiu-Jitsu ligado'); }; if (S.quest.on && S.quest.steps.length) confirmDlg('Trocar as metas?', 'As metas atuais viram as 4 metas da técnica no rola. O XP já ganho continua.', 'Trocar', go); else go(); }
   else if (a === 'kdel') { if (S.train.kinds.length > 1) { S.train.kinds.splice(i, 1); cfgChanged(); } }
 });
 function notifyNativeTest() { if (document.visibilityState === 'visible' && reg && 'Notification' in window && Notification.permission === 'granted') setTimeout(() => notifyNative({key:'teste', mission:'water', title:'Teste', body:'Assim chega o chamado do RPG no celular.'}), 600); }
@@ -842,6 +930,14 @@ document.addEventListener('change', e => {
   else if (ds.time === 'train') { S.train.time = t.value; cfgChanged('Horário salvo'); }
   else if (ds.wtime) { if (t.value) { S.water.times[+ds.wtime] = t.value; cfgChanged('Horário salvo'); } }
   else if (ds.kname) { const k = S.train.kinds[+ds.kname], v = t.value.trim(); if (k && v) { k.label = v.slice(0, 24); cfgChanged('Treino salvo'); } }
+  else if ('qtech' in ds) { const W = week(weekOf(spNow().date)), v = t.value.trim().slice(0, 50); if (v !== W.tech) { W.tech = v; save(); render(); if (v) toast('Técnica da semana: ' + v); } }
+  else if (ds.qf) { const q = S.quest.steps.find(x => x.id === ds.id); if (!q) return;
+    if (ds.qf === 'name') { const v = t.value.trim(); if (v) q.name = v.slice(0, 60); }
+    else if (ds.qf === 'desc') q.desc = t.value.trim().slice(0, 120);
+    else if (ds.qf === 'xp') q.xp = Math.round(+t.value) || 40;
+    cfgChanged('Meta salva'); }
+  else if (ds.set === 'questOn') { S.quest.on = t.checked; if (t.checked && !S.quest.steps.length) S.quest = clone(QUEST_BJJ); cfgChanged(); }
+  else if (ds.set === 'questTitle') { const v = t.value.trim(); if (v) { S.quest.title = v.slice(0, 40); cfgChanged('Nome salvo'); } }
   else if (ds.set === 'sound') { S.settings.sound = t.checked; save(); }
   else if (ds.set === 'waterOn') { S.water.on = t.checked; cfgChanged(); }
   else if (ds.set === 'trainOn') { S.train.on = t.checked; cfgChanged(); }
@@ -854,6 +950,10 @@ document.addEventListener('change', e => {
   }
 });
 document.addEventListener('submit', e => {
+  if (e.target.id === 'addNote') { e.preventDefault(); const txt = String(new FormData(e.target).get('t') || '').trim(); if (!txt) return;
+    const W = week(weekOf(spNow().date)), first = W.notes.length < QUEST.noteMax;
+    act(() => { W.notes.push({t: Date.now(), cat: NOTE_CATS[noteCat] || 'Outro', txt: txt.slice(0, 120)}); }); sfx('ok');
+    toast(first ? `Anotado · +${QUEST.noteXp} XP. Leve a dúvida ao professor.` : 'Anotado'); return; }
   if (e.target.id !== 'addR') return; e.preventDefault();
   const f = new FormData(e.target), n = String(f.get('n') || '').trim(), c = Math.round(+f.get('c'));
   if (!n || !(c > 0)) return; S.rewards.push({id:'r' + Date.now().toString(36), name:n, cost:c}); save(); render(); toast('Recompensa adicionada');
