@@ -184,6 +184,11 @@ select{font:inherit;font-size:15px;color:var(--ink);background:var(--bg2);border
 form#addNote{grid-template-columns:minmax(0,1fr) auto;margin-top:8px}form#addNote .go{grid-column:auto}
 .qh{padding:8px 0;border-top:1px solid var(--line)}.qh .ms{font-size:14px;color:var(--mut)}.qh .ms b{color:var(--ink)}
 button.link{background:none;border:0;padding:0;color:var(--gold);font-weight:800;text-decoration:underline;font-size:inherit;min-height:0;box-shadow:none}
+.qq{margin:2px 0 6px}
+.qrowq{display:grid;grid-template-columns:28px minmax(0,1fr) 44px 44px 44px;gap:4px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.qrowq .qn{color:var(--gold);font-size:12px}.qrowq .qt{font-weight:700}.qrowq small{color:var(--gold);font-weight:800;margin-left:4px}
+.qrowq .x:disabled{opacity:.3}
+form#addQ{grid-template-columns:minmax(0,1fr) auto;margin-top:8px}form#addQ .go{grid-column:auto}
 .mrow.qrow{grid-template-columns:minmax(0,1fr) 44px}.mrow .r2.q2{grid-template-columns:minmax(0,1fr) 110px}
 @media (max-width:380px){.heroEd{grid-template-columns:76px minmax(0,1fr)}.mrow .r2{grid-template-columns:1fr 1fr}.mrow .r2 select:last-child{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -441,6 +446,8 @@ function merge(o) {
   if (!Array.isArray(s.redeemed)) s.redeemed = [];
   if (!s.weeks || typeof s.weeks !== 'object') s.weeks = {};
   if (!Array.isArray(s.quest.steps)) s.quest.steps = [];
+  if (!Array.isArray(s.quest.queue)) s.quest.queue = [];
+  s.quest.queue = s.quest.queue.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 50));
   s.quest.steps = s.quest.steps.filter(x => x && x.id).map(x => Object.assign({name:'Meta', desc:'', xp:40, attr:{disciplina:2}}, x));
   if (typeof s.name !== 'string') s.name = '';
   s.v = 2; return s;
@@ -452,6 +459,15 @@ const activeM = () => S.missions.filter(m => !m.off).sort((a, b) => toMin(a.time
 const baseTotal = () => activeM().length + (S.water.on ? 1 : 0);
 const needOf = t => Math.max(1, Math.round(t * 0.8));
 function week(w) { const x = S.weeks[w] || (S.weeks[w] = {tech:'', done:{}, notes:[]}); x.done = x.done || {}; x.notes = x.notes || []; if (typeof x.tech !== 'string') x.tech = ''; return x; }
+/* fila de técnicas: toda segunda a próxima vira a técnica da semana */
+function ensureWeekTech() {
+  if (!S.setup || !S.quest) return false; const w = weekOf(spNow().date);
+  if (S.quest.seenWeek === w) return false;
+  const first = !S.quest.seenWeek; S.quest.seenWeek = w;
+  if (!first && S.quest.on && S.quest.queue.length) { const W = week(w); if (!W.tech) { W.tech = S.quest.queue.shift(); W.qTech = W.tech; } }
+  return true;
+}
+function backToQueue(W) { if (W.qTech && S.quest.queue[0] !== W.qTech) S.quest.queue.unshift(W.qTech); const t = W.qTech; W.qTech = null; return t; }
 const questAllDone = W => S.quest.steps.length > 0 && S.quest.steps.every(q => W.done[q.id]);
 function updTot() { const d = S.days[spNow().date]; if (d) d.tot = baseTotal(); }
 function day(d) { const x = S.days[d] || (S.days[d] = {water:[], done:{}, tot:baseTotal()}); x.water = x.water || []; x.done = x.done || {}; return x; }
@@ -687,6 +703,7 @@ function render(T) {
   const nav = document.querySelector('nav');
   if (!S.setup) { $('#hero').hidden = true; $('#attrs').hidden = true; nav.hidden = true; $('#view').innerHTML = vWizard(); return; }
   $('#hero').hidden = false; $('#attrs').hidden = false; nav.hidden = false;
+  if (ensureWeekTech()) save();
   T = T || computeAll();
   const lv = lvl(T.xp), tier = tierOf(lv.L);
   $('#hero').innerHTML = scene(tier, lv.L) + `<div class="stat">
@@ -751,7 +768,8 @@ function vMissoes(T) {
 function vQuest(today) {
   if (!S.quest.on || !S.quest.steps.length) return '';
   const w = weekOf(today), W = S.weeks[w] || {tech:'', done:{}, notes:[]}, Q = S.quest, nd = Q.steps.filter(q => W.done[q.id]).length, ns = (W.notes || []).length;
-  const prev = S.weeks[addDays(w, -7)], pt = prev && prev.tech && !W.tech ? prev.tech : '';
+  const prev = S.weeks[addDays(w, -7)], pt = prev && prev.tech && W.tech !== prev.tech && !nd ? prev.tech : '', qu = Q.queue || [];
+  const qline = qu.length ? `<p class="small qq">Fila: ${qu.slice(0, 3).map(esc).join(', ')}${qu.length > 3 ? ` e mais ${qu.length - 3}` : ''}.${W.tech ? ' A próxima entra na segunda que vem.' : ''} ${W.tech ? '' : `<button class="link" data-act="qnext">Usar ${esc(qu[0])} agora</button>`}</p>` : `<p class="small qq">Dá para deixar as técnicas das próximas semanas na fila, em Ajustes.</p>`;
   const steps = Q.steps.map(q => { const e = W.done[q.id];
     return `<div class="qs ${e ? 'done' : ''}"><div class="mt"><div class="mn">${esc(q.name)}</div><div class="ms">${q.desc ? esc(q.desc) + ' · ' : ''}+${+q.xp || 0} XP${e ? ` <span class="tag ok">feito ${new Date(e.t).toLocaleDateString('pt-BR', {weekday:'short', timeZone:TZ}).replace('.', '')}</span>` : ''}</div></div>
       <button class="${e ? 'go' : 'ghost'}" data-act="${e ? 'qundo' : 'qdo'}" data-id="${esc(q.id)}">${e ? 'Feito' : 'Cumpri'}</button></div>`; }).join('');
@@ -759,7 +777,7 @@ function vQuest(today) {
   return `<h2 class="px" style="margin-top:22px">Desafio da semana</h2><p class="sub">Semana de ${esc(wkLabel(w))} · zera toda segunda</p>
   <div class="card quest ${W.bonus ? 'done' : ''}" id="card-quest"><div class="m"><div class="ic">${icon('belt')}</div><div class="mt"><div class="mn">${esc(Q.title)}</div><div class="ms">${nd} de ${Q.steps.length} metas · bônus de +${QUEST.bonusXp} XP e ${QUEST.bonusCoins} moedas ao completar ${W.bonus ? '<span class="tag ok">completo</span>' : ''}</div></div></div>
     <label for="qtech">Técnica da semana</label><input id="qtech" data-qtech value="${esc(W.tech || '')}" maxlength="50" placeholder="${pt ? 'Semana passada: ' + esc(pt) : 'Ex.: raspagem de gancho'}">
-    <p class="small" style="margin:6px 0 4px">Uma técnica só, a mesma nos 3 treinos. O foco é executar no rola, não no drill.${pt ? ` <button class="link" data-act="qkeep">Manter ${esc(pt)}</button>` : ''}</p>
+    <p class="small" style="margin:6px 0 4px">Uma técnica só, a mesma nos 3 treinos. O foco é executar no rola, não no drill.${W.qTech && W.tech === W.qTech ? ' Veio da sua fila.' : ''}${pt ? ` <button class="link" data-act="qkeep">Repetir ${esc(pt)}</button>` : ''}</p>${qline}
     ${steps}
     <div class="qnote"><b class="px">Diário do rola</b><p class="small" style="margin:4px 0 6px">Depois de cada rola, uma linha sobre onde travou. +${QUEST.noteXp} XP nas ${QUEST.noteMax} primeiras da semana.</p>
       <div class="seg">${NOTE_CATS.map((c, i) => `<button class="${noteCat === i ? 'on' : ''}" data-act="qcat" data-i="${i}" aria-pressed="${noteCat === i}">${c}</button>`).join('')}</div>
@@ -831,6 +849,9 @@ function vAjustes() {
     <p class="small">Metas que zeram toda segunda. Completar todas dá +${QUEST.bonusXp} XP e ${QUEST.bonusCoins} moedas.</p>
     ${S.quest.steps.map(q => { const id = esc(q.id); return `<div class="mrow qrow"><input data-qf="name" data-id="${id}" value="${esc(q.name)}" maxlength="60" aria-label="Nome da meta"><button class="x" data-act="qdel" data-id="${id}" aria-label="Remover ${esc(q.name)}">×</button>
       <div class="r2 q2"><input data-qf="desc" data-id="${id}" value="${esc(q.desc || '')}" maxlength="120" placeholder="Detalhe (opcional)" aria-label="Detalhe da meta"><select data-qf="xp" data-id="${id}" aria-label="XP da meta">${[20, 30, 40, 50, 60, 70, 80, 100, +q.xp || 40].filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b).map(x => `<option value="${x}" ${x === (+q.xp || 40) ? 'selected' : ''}>+${x} XP</option>`).join('')}</select></div></div>`; }).join('') || '<p class="small">Nenhuma meta ainda.</p>'}
+    <label>Fila de técnicas</label><p class="small" style="margin-top:0">Cada segunda, a primeira da fila vira a técnica da semana. Se você trocar a técnica na hora, a da fila volta para o começo.</p>
+    ${(S.quest.queue || []).map((x, i, a) => `<div class="qrowq"><span class="px qn">${i + 1}</span><span class="qt">${esc(x)}${i === 0 ? ' <small>próxima</small>' : ''}</span><button class="x" data-act="qup" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Subir ${esc(x)}">↑</button><button class="x" data-act="qdown" data-i="${i}" ${i < a.length - 1 ? '' : 'disabled'} aria-label="Descer ${esc(x)}">↓</button><button class="x" data-act="qrm" data-i="${i}" aria-label="Tirar ${esc(x)} da fila">×</button></div>`).join('') || '<p class="small">Fila vazia: na segunda o campo fica em branco para você escrever.</p>'}
+    <form class="add" id="addQ"><input name="t" maxlength="50" required placeholder="Ex.: armlock da guarda fechada" aria-label="Técnica para a fila"><button class="go">Pôr na fila</button></form>
     <div class="btns">${S.quest.steps.length < 6 ? '<button class="ghost" data-act="qadd">+ Meta</button>' : ''}<button class="ghost" data-act="qbjj">Usar modelo de técnica no Jiu-Jitsu</button></div>` : '<div class="btns"><button class="ghost" data-act="qbjj">Ligar com o modelo de técnica no Jiu-Jitsu</button></div>'}</div>
   <div class="card set"><b class="px">Chamados do RPG</b>
     <p class="small">Notificações ${permTxt}. Com o app aberto ou recém aberto, o herói te chama na hora da missão, com som e vibração. Ao abrir, as missões atrasadas aparecem marcadas.</p>
@@ -912,10 +933,13 @@ document.addEventListener('click', e => {
   else if (a === 'qdo') qdo(id);
   else if (a === 'qundo') qundo(id);
   else if (a === 'qcat') { noteCat = i; document.querySelectorAll('[data-act="qcat"]').forEach(x => { const on = +x.dataset.i === i; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }
-  else if (a === 'qkeep') { const w = weekOf(spNow().date), p = S.weeks[addDays(w, -7)]; if (p && p.tech) { week(w).tech = p.tech; save(); render(); toast('Mesma técnica da semana passada'); } }
+  else if (a === 'qkeep') { const w = weekOf(spNow().date), p = S.weeks[addDays(w, -7)]; if (p && p.tech) { const W = week(w), back = W.tech === W.qTech ? backToQueue(W) : null; W.tech = p.tech; save(); render(); toast(back ? `Repetindo ${p.tech}. ${back} voltou para a fila` : 'Mesma técnica da semana passada'); } }
+  else if (a === 'qnext') { const W = week(weekOf(spNow().date)); if (!W.tech && S.quest.queue.length) { W.tech = S.quest.queue.shift(); W.qTech = W.tech; save(); render(); toast('Técnica da semana: ' + W.tech); } }
+  else if (a === 'qup' || a === 'qdown') { const q = S.quest.queue, j = a === 'qup' ? i - 1 : i + 1; if (j >= 0 && j < q.length) { [q[i], q[j]] = [q[j], q[i]]; save(); render(); } }
+  else if (a === 'qrm') { S.quest.queue.splice(i, 1); save(); render(); }
   else if (a === 'qadd') { if (S.quest.steps.length < 6) { const nid = 'q' + Date.now().toString(36); S.quest.steps.push({id:nid, name:'Nova meta', desc:'', xp:40, attr:{disciplina:2, forca:1}}); cfgChanged('Meta adicionada'); setTimeout(() => { const el = document.querySelector(`[data-qf="name"][data-id="${nid}"]`); if (el) { el.focus(); el.select(); } }, 50); } }
   else if (a === 'qdel') { const q = S.quest.steps.find(x => x.id === id); if (!q) return; confirmDlg('Remover meta?', `${q.name} sai do desafio. O XP que ela já deu continua.`, 'Remover', () => { S.quest.steps = S.quest.steps.filter(x => x.id !== id); cfgChanged('Meta removida'); }, true); }
-  else if (a === 'qbjj') { const go = () => { S.quest = clone(QUEST_BJJ); cfgChanged('Desafio de técnica no Jiu-Jitsu ligado'); }; if (S.quest.on && S.quest.steps.length) confirmDlg('Trocar as metas?', 'As metas atuais viram as 4 metas da técnica no rola. O XP já ganho continua.', 'Trocar', go); else go(); }
+  else if (a === 'qbjj') { const go = () => { S.quest = Object.assign(clone(QUEST_BJJ), {queue:S.quest.queue || [], seenWeek:S.quest.seenWeek}); cfgChanged('Desafio de técnica no Jiu-Jitsu ligado'); }; if (S.quest.on && S.quest.steps.length) confirmDlg('Trocar as metas?', 'As metas atuais viram as 4 metas da técnica no rola. O XP já ganho continua.', 'Trocar', go); else go(); }
   else if (a === 'kdel') { if (S.train.kinds.length > 1) { S.train.kinds.splice(i, 1); cfgChanged(); } }
 });
 function notifyNativeTest() { if (document.visibilityState === 'visible' && reg && 'Notification' in window && Notification.permission === 'granted') setTimeout(() => notifyNative({key:'teste', mission:'water', title:'Teste', body:'Assim chega o chamado do RPG no celular.'}), 600); }
@@ -931,13 +955,13 @@ document.addEventListener('change', e => {
   else if (ds.time === 'train') { S.train.time = t.value; cfgChanged('Horário salvo'); }
   else if (ds.wtime) { if (t.value) { S.water.times[+ds.wtime] = t.value; cfgChanged('Horário salvo'); } }
   else if (ds.kname) { const k = S.train.kinds[+ds.kname], v = t.value.trim(); if (k && v) { k.label = v.slice(0, 24); cfgChanged('Treino salvo'); } }
-  else if ('qtech' in ds) { const W = week(weekOf(spNow().date)), v = t.value.trim().slice(0, 50); if (v !== W.tech) { W.tech = v; save(); render(); if (v) toast('Técnica da semana: ' + v); } }
+  else if ('qtech' in ds) { const W = week(weekOf(spNow().date)), v = t.value.trim().slice(0, 50); if (v !== W.tech) { const back = W.qTech && v !== W.qTech ? backToQueue(W) : null; W.tech = v; save(); render(); if (back) toast(`${back} voltou para o começo da fila`); else if (v) toast('Técnica da semana: ' + v); } }
   else if (ds.qf) { const q = S.quest.steps.find(x => x.id === ds.id); if (!q) return;
     if (ds.qf === 'name') { const v = t.value.trim(); if (v) q.name = v.slice(0, 60); }
     else if (ds.qf === 'desc') q.desc = t.value.trim().slice(0, 120);
     else if (ds.qf === 'xp') q.xp = Math.round(+t.value) || 40;
     cfgChanged('Meta salva'); }
-  else if (ds.set === 'questOn') { S.quest.on = t.checked; if (t.checked && !S.quest.steps.length) S.quest = clone(QUEST_BJJ); cfgChanged(); }
+  else if (ds.set === 'questOn') { S.quest.on = t.checked; if (t.checked && !S.quest.steps.length) S.quest = Object.assign(clone(QUEST_BJJ), {queue:S.quest.queue || [], seenWeek:S.quest.seenWeek}); cfgChanged(); }
   else if (ds.set === 'questTitle') { const v = t.value.trim(); if (v) { S.quest.title = v.slice(0, 40); cfgChanged('Nome salvo'); } }
   else if (ds.set === 'sound') { S.settings.sound = t.checked; save(); }
   else if (ds.set === 'waterOn') { S.water.on = t.checked; cfgChanged(); }
@@ -951,6 +975,10 @@ document.addEventListener('change', e => {
   }
 });
 document.addEventListener('submit', e => {
+  if (e.target.id === 'addQ') { e.preventDefault(); const v = String(new FormData(e.target).get('t') || '').trim().slice(0, 50); if (!v) return;
+    if (S.quest.queue.length >= 30) { toast('A fila aceita até 30 técnicas'); return; }
+    S.quest.queue.push(v); save(); render(); toast(S.quest.queue.length === 1 ? `${v} entra na próxima segunda` : `${v} entrou na fila (${S.quest.queue.length}ª)`);
+    setTimeout(() => { const el = document.querySelector('#addQ input'); if (el) el.focus(); }, 30); return; }
   if (e.target.id === 'addNote') { e.preventDefault(); const txt = String(new FormData(e.target).get('t') || '').trim(); if (!txt) return;
     const W = week(weekOf(spNow().date)), first = W.notes.length < QUEST.noteMax;
     act(() => { W.notes.push({t: Date.now(), cat: NOTE_CATS[noteCat] || 'Outro', txt: txt.slice(0, 120)}); }); sfx('ok');

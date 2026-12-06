@@ -1,5 +1,5 @@
 /* RPG Vida Real: service worker (offline e chamados) */
-const V = 'rpgvr-v5';
+const V = 'rpgvr-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 const CALLS = {
