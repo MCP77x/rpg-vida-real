@@ -88,6 +88,7 @@ h2{font-size:22px;line-height:1.1;margin:22px 0 10px;font-weight:700}
 .dayBar .bar>i{background:linear-gradient(180deg,#ffe28a,#f5a742)}
 .notice{border-color:var(--gold);background:linear-gradient(135deg,#3a2f6e,var(--panel))}
 .notice p{margin:4px 0 10px}
+.pushdlg{text-align:left;max-height:80vh;overflow:auto}.pushdlg a{color:var(--gold)}.pcode{margin:10px 0}.pcode b{display:block;margin-bottom:4px;color:var(--ink)}.pcode textarea{min-height:64px;word-break:break-all}.pcode button{margin-top:6px}
 /* histórico */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .cal .h{text-align:center;color:var(--mut);font-size:12px;font-weight:800}
@@ -211,7 +212,6 @@ form#addQ{grid-template-columns:minmax(0,1fr) auto;margin-top:8px}form#addQ .go{
 /* ===== configuração ===== */
 const TZ = 'America/Sao_Paulo';
 const KEY = 'rpgvr.v1';
-const VAPID_PUBLIC_KEY = ''; // preenchido quando os chamados com o app fechado forem ligados
 
 /* ===== utilidades ===== */
 const $ = s => document.querySelector(s);
@@ -416,11 +416,11 @@ const ACH = [
 
 /* ===== estado ===== */
 const DEF_REWARDS = [{id:'r1', name:'Uma hora de série ou jogo sem culpa', cost:40}, {id:'r2', name:'Açaí no fim de semana', cost:90}, {id:'r3', name:'Equipamento novo de treino', cost:400}];
-function fresh() { return {v:2, setup:false, name:'', hero:clone(HERO_DEF), missions:[], water:clone(TPL.zero.water), train:clone(TPL.zero.train), settings:{sound:true}, days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null, rewards:clone(DEF_REWARDS), redeemed:[], quest:clone(QUEST_OFF), weeks:{}}; }
+function fresh() { return {v:2, setup:false, name:'', hero:clone(HERO_DEF), missions:[], water:clone(TPL.zero.water), train:clone(TPL.zero.train), settings:{sound:true}, days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null, pushKey:'', rewards:clone(DEF_REWARDS), redeemed:[], quest:clone(QUEST_OFF), weeks:{}}; }
 function applyTpl(s, k) { const t = TPL[k] || TPL.zero; s.missions = clone(t.missions); s.water = clone(t.water); s.train = clone(t.train); s.quest = clone(t.quest || QUEST_OFF); }
 function merge(o) {
   const s = fresh(); if (!o || typeof o !== 'object') return s;
-  for (const k of ['name', 'days', 'unlocked', 'called', 'snooze', 'pushSub', 'rewards', 'redeemed', 'weeks']) if (k in o) s[k] = o[k];
+  for (const k of ['name', 'days', 'unlocked', 'called', 'snooze', 'pushSub', 'pushKey', 'rewards', 'redeemed', 'weeks']) if (k in o) s[k] = o[k];
   if (!o.v || o.v < 2) {
     /* versão 1: era o app só do André, vira o perfil dele com as opções de antes */
     const st = o.settings || {}, t = Object.assign({supAm:'07:00', wheyAm:'10:00', wheyPm:'15:00', supPm:'22:00', train:'19:00'}, st.times || {});
@@ -544,7 +544,8 @@ const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e)
 function toast(msg) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; $('#toasts').appendChild(el); setTimeout(() => el.remove(), 2600); }
 let dlgClose = null;
 function dialog(html, onBind) { $('#dlg').innerHTML = html; $('#ov').hidden = false; dlgClose = () => { $('#ov').hidden = true; $('#dlg').innerHTML = ''; }; if (onBind) onBind($('#dlg')); const f = $('#dlg').querySelector('button'); if (f) f.focus(); }
-function closeDlg() { if (dlgClose) dlgClose(); }
+let dlgSticky = false;
+function closeDlg() { dlgSticky = false; if (dlgClose) dlgClose(); }
 function confirmDlg(title, text, okLabel, onOk, danger) {
   dialog(`<h3 class="px">${esc(title)}</h3><p>${esc(text)}</p><div class="btns"><button class="ghost" data-a="no">Cancelar</button><button class="go ${danger ? 'danger' : ''}" data-a="ok">${esc(okLabel)}</button></div>`,
     el => { el.querySelector('[data-a=no]').onclick = closeDlg; el.querySelector('[data-a=ok]').onclick = () => { closeDlg(); onOk(); }; });
@@ -645,14 +646,48 @@ function tick() {
 function pruneCalls() { const lim = addDays(spNow().date, -3); for (const o of [S.called, S.snooze]) for (const k of Object.keys(o)) if (k.slice(0, 10) < lim) delete o[k]; }
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function enableNotif() {
-  if (!('Notification' in window)) { toast(isIOS() && !isStandalone() ? 'No iPhone, instale o app na tela inicial primeiro.' : 'Este navegador não mostra notificações.'); return; }
+  if (!('Notification' in window)) { toast(isIOS() && !isStandalone() ? 'No iPhone, instale o app na tela inicial primeiro.' : 'Este navegador não mostra notificações.'); return false; }
   let p; try { p = await Notification.requestPermission(); } catch (e) { p = 'denied'; }
-  if (p !== 'granted') { toast('Sem permissão. Os chamados aparecem só com o app aberto.'); render(); return; }
-  if (VAPID_PUBLIC_KEY && reg && reg.pushManager) {
-    try { const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUBLIC_KEY)}); S.pushSub = sub.toJSON(); save(); toast('Chamados ativados neste celular'); }
-    catch (e) { toast('Não consegui ligar o push: ' + e.message); }
-  } else toast('Notificações liberadas');
-  render();
+  if (p !== 'granted') { toast('Sem permissão. Os chamados aparecem só com o app aberto.'); render(); return false; }
+  toast('Notificações liberadas'); render(); return true;
+}
+/* avisos com o app fechado: as chaves nascem aqui no celular; a privada aparece uma vez e não fica guardada */
+const toB64u = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function makeVapid() {
+  const kp = await crypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign', 'verify']);
+  const pub = toB64u(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+  const priv = (await crypto.subtle.exportKey('jwk', kp.privateKey)).d;
+  return {pub, priv};
+}
+function repoSecretsUrl() {
+  const owner = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
+  const repo = location.pathname.split('/').filter(Boolean)[0] || '';
+  return owner && repo ? `https://github.com/${owner}/${repo}/settings/secrets/actions` : '';
+}
+async function pushSetup() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !(window.crypto && crypto.subtle)) { toast(isIOS() && !isStandalone() ? 'No iPhone, instale o app na tela inicial primeiro.' : 'Este navegador não recebe avisos com o app fechado.'); return; }
+  if (!('Notification' in window) || Notification.permission !== 'granted') { if (!(await enableNotif())) return; }
+  try {
+    const r = reg || await navigator.serviceWorker.ready;
+    const old = await r.pushManager.getSubscription(); if (old) await old.unsubscribe();
+    const k = await makeVapid();
+    const sub = await r.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(k.pub)});
+    S.pushSub = sub.toJSON(); S.pushKey = k.pub; save(); render();
+    showPushCodes(k.pub, k.priv, JSON.stringify([S.pushSub]));
+  } catch (e) { toast('Não consegui ligar os avisos: ' + e.message); }
+}
+function showPushCodes(pub, priv, subs) {
+  const url = repoSecretsUrl();
+  const row = (name, val, n) => `<div class="pcode"><b>${n}. Nome: <span class="px">${name}</span></b><textarea readonly rows="3" id="pc_${name}">${esc(val)}</textarea><button class="ghost" data-copy="pc_${name}">Copiar valor</button></div>`;
+  dialog(`<div class="pushdlg"><p class="px" style="color:var(--gold);margin:0">Último passo, no GitHub</p>
+    <p>Este celular já está pronto para receber. Agora guarde estes 3 códigos como segredos do repositório, para o agendador poder te chamar.${url ? ` Abra <a href="${url}" target="_blank" rel="noopener">os segredos do repositório</a>, toque em <b>New repository secret</b> e crie um para cada código abaixo, com o nome exatamente como está.` : ''}</p>
+    ${row('VAPID_PUBLIC_KEY', pub, 1)}${row('VAPID_PRIVATE_KEY', priv, 2)}${row('PUSH_SUBSCRIPTIONS', subs, 3)}
+    <p class="small">O código 2 é uma chave secreta e só aparece agora: não mande para ninguém. Se fechar antes de terminar, toque em Refazer a ligação nos Ajustes e comece de novo.</p>
+    <div class="btns"><button class="go" data-a="ok">Já guardei os 3</button></div></div>`, el => {
+      el.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { const t = el.querySelector('#' + b.dataset.copy); const ok = () => { b.textContent = 'Copiado'; setTimeout(() => b.textContent = 'Copiar valor', 1500); }; navigator.clipboard ? navigator.clipboard.writeText(t.value).then(ok, () => { t.select(); toast('Selecionei, copie com o menu'); }) : (t.select(), toast('Selecionei, copie com o menu')); });
+      el.querySelector('[data-a=ok]').onclick = () => { closeDlg(); toast('Pronto. O próximo chamado chega com o app fechado.'); };
+    });
+  dlgSticky = true;
 }
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -856,7 +891,7 @@ function vAjustes() {
   <div class="card set"><b class="px">Chamados do RPG</b>
     <p class="small">Notificações ${permTxt}. Com o app aberto ou recém aberto, o herói te chama na hora da missão, com som e vibração. Ao abrir, as missões atrasadas aparecem marcadas.</p>
     ${perm !== 'granted' ? `<button class="go" data-act="notif">Ativar chamados</button>` : ''}
-    ${S.pushSub ? `<p class="small">Chamados com o app fechado: ligados neste celular. Se pedirem, este é o código de inscrição:</p><textarea readonly id="subTxt">${esc(JSON.stringify(S.pushSub))}</textarea><div class="btns"><button class="ghost" data-act="copySub">Copiar código</button></div>` : `<p class="small">${VAPID_PUBLIC_KEY ? 'Toque em Ativar chamados para receber os avisos mesmo com o app fechado.' : 'Chamados com o app fechado: ainda não ligados nesta versão.'}</p>`}
+    ${S.pushSub && S.pushKey ? `<p class="small">Avisos com o app fechado: ligados neste celular. Eles chegam pelo agendador do GitHub nos horários do seu perfil, às vezes com alguns minutos de atraso. Se não guardou os 3 códigos no GitHub ou trocou de celular, refaça a ligação.</p><div class="btns"><button class="ghost" data-act="pushSetup">Refazer a ligação</button></div>` : `<p class="small">Para o herói te chamar mesmo com o app fechado, ligue os avisos neste celular. No final aparecem 3 códigos para guardar no GitHub.</p><div class="btns"><button class="go" data-act="pushSetup">Ligar avisos com o app fechado</button></div>`}
     <div class="tog"><span>Som e vibração</span><input type="checkbox" data-set="sound" ${st.sound ? 'checked' : ''} aria-label="Som e vibração"></div>
     <div class="btns"><button class="ghost" data-act="testCall">Testar um chamado</button><button class="ghost" data-act="ics">Alarmes no calendário</button></div>
     <p class="small">Alarmes no calendário baixa um arquivo com eventos diários nos horários das missões. Abra o arquivo no celular e adicione à agenda: o calendário toca na hora certa mesmo com o app fechado.</p></div>
@@ -893,7 +928,7 @@ document.addEventListener('click', e => {
   else if (a === 'export') { const n = spNow(); download(`rpg-vida-real-backup-${n.date}.json`, JSON.stringify(S, null, 1), 'application/json'); }
   else if (a === 'import') $('#importFile').click();
   else if (a === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; render(); }); }
-  else if (a === 'copySub') { const t = $('#subTxt'); navigator.clipboard && navigator.clipboard.writeText(t.value).then(() => toast('Código copiado'), () => { t.select(); toast('Selecionei o código, copie com o menu'); }); }
+  else if (a === 'pushSetup') pushSetup();
   else if (a === 'share') {
     const data = {title:'RPG Vida Real', text:'Crie seu herói e transforme sua rotina em RPG.', url:appUrl()};
     if (navigator.share) navigator.share(data).catch(() => {});
@@ -903,7 +938,7 @@ document.addEventListener('click', e => {
   else if (a === 'buy') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Resgatar recompensa?', `${r.name} por ${r.cost} moedas.`, 'Resgatar', () => { act(() => { S.redeemed.push({id:r.id, name:r.name, cost:r.cost, t:Date.now()}); }); sfx('lvl'); toast('Recompensa resgatada. Aproveite, você mereceu!'); }); }
   else if (a === 'delr') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Remover recompensa?', r.name, 'Remover', () => { S.rewards = S.rewards.filter(x => x.id !== id); save(); render(); }, true); }
   else if (a === 'reset') confirmDlg('Zerar todo o progresso?', 'Nível, histórico, conquistas e moedas voltam ao zero. Herói e missões continuam como estão. Não dá para desfazer, a não ser com um backup.', 'Zerar tudo', () => {
-    const keep = {setup:true, name:S.name, hero:S.hero, missions:S.missions.filter(m => !m.off), water:S.water, train:S.train, quest:S.quest, settings:S.settings, rewards:S.rewards, pushSub:S.pushSub};
+    const keep = {setup:true, name:S.name, hero:S.hero, missions:S.missions.filter(m => !m.off), water:S.water, train:S.train, quest:S.quest, settings:S.settings, rewards:S.rewards, pushSub:S.pushSub, pushKey:S.pushKey};
     S = Object.assign(merge(null), keep); save(); render(); toast('Progresso zerado. Nova jornada!'); }, true);
   else if (a === 'restart') confirmDlg('Recomeçar do zero?', 'Apaga herói, missões e todo o progresso deste aparelho e volta para a tela de criar o herói. Não dá para desfazer, a não ser com um backup.', 'Recomeçar', () => {
     S = merge(null); wiz = {step:1, name:'', hero:clone(HERO_DEF), tpl:'saude'}; tab = 'missoes'; save(); render(); window.scrollTo({top:0}); }, true);
@@ -987,8 +1022,8 @@ document.addEventListener('submit', e => {
   const f = new FormData(e.target), n = String(f.get('n') || '').trim(), c = Math.round(+f.get('c'));
   if (!n || !(c > 0)) return; S.rewards.push({id:'r' + Date.now().toString(36), name:n, cost:c}); save(); render(); toast('Recompensa adicionada');
 });
-$('#ov').addEventListener('click', e => { if (e.target.id === 'ov') closeDlg(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDlg(); });
+$('#ov').addEventListener('click', e => { if (e.target.id === 'ov' && !dlgSticky) closeDlg(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlgSticky) closeDlg(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); tick(); } });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; render(); });
 window.addEventListener('appinstalled', () => { deferredInstall = null; render(); });
