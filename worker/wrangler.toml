@@ -1,0 +1,15 @@
+# Agendador dos chamados do RPG Vida Real (Cloudflare Workers, plano grátis)
+name = "rpg-vida-real"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[[durable_objects.bindings]]
+name = "AGENDA"
+class_name = "Agenda"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Agenda"]

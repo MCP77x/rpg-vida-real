@@ -88,7 +88,6 @@ h2{font-size:22px;line-height:1.1;margin:22px 0 10px;font-weight:700}
 .dayBar .bar>i{background:linear-gradient(180deg,#ffe28a,#f5a742)}
 .notice{border-color:var(--gold);background:linear-gradient(135deg,#3a2f6e,var(--panel))}
 .notice p{margin:4px 0 10px}
-.pushdlg{text-align:left;max-height:80vh;overflow:auto}.pushdlg a{color:var(--gold)}.pcode{margin:10px 0}.pcode b{display:block;margin-bottom:4px;color:var(--ink)}.pcode textarea{min-height:64px;word-break:break-all}.pcode button{margin-top:6px}
 /* histórico */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .cal .h{text-align:center;color:var(--mut);font-size:12px;font-weight:800}
@@ -416,11 +415,11 @@ const ACH = [
 
 /* ===== estado ===== */
 const DEF_REWARDS = [{id:'r1', name:'Uma hora de série ou jogo sem culpa', cost:40}, {id:'r2', name:'Açaí no fim de semana', cost:90}, {id:'r3', name:'Equipamento novo de treino', cost:400}];
-function fresh() { return {v:2, setup:false, name:'', hero:clone(HERO_DEF), missions:[], water:clone(TPL.zero.water), train:clone(TPL.zero.train), settings:{sound:true}, days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null, pushKey:'', rewards:clone(DEF_REWARDS), redeemed:[], quest:clone(QUEST_OFF), weeks:{}}; }
+function fresh() { return {v:2, setup:false, name:'', hero:clone(HERO_DEF), missions:[], water:clone(TPL.zero.water), train:clone(TPL.zero.train), settings:{sound:true}, days:{}, unlocked:{}, called:{}, snooze:{}, pushSub:null, pushKey:'', pushUrl:'', pushToken:'', pushOn:false, rewards:clone(DEF_REWARDS), redeemed:[], quest:clone(QUEST_OFF), weeks:{}}; }
 function applyTpl(s, k) { const t = TPL[k] || TPL.zero; s.missions = clone(t.missions); s.water = clone(t.water); s.train = clone(t.train); s.quest = clone(t.quest || QUEST_OFF); }
 function merge(o) {
   const s = fresh(); if (!o || typeof o !== 'object') return s;
-  for (const k of ['name', 'days', 'unlocked', 'called', 'snooze', 'pushSub', 'pushKey', 'rewards', 'redeemed', 'weeks']) if (k in o) s[k] = o[k];
+  for (const k of ['name', 'days', 'unlocked', 'called', 'snooze', 'pushSub', 'pushKey', 'pushUrl', 'pushToken', 'pushOn', 'rewards', 'redeemed', 'weeks']) if (k in o) s[k] = o[k];
   if (!o.v || o.v < 2) {
     /* versão 1: era o app só do André, vira o perfil dele com as opções de antes */
     const st = o.settings || {}, t = Object.assign({supAm:'07:00', wheyAm:'10:00', wheyPm:'15:00', supPm:'22:00', train:'19:00'}, st.times || {});
@@ -482,7 +481,7 @@ function mirror() {
     done.water = (D.water || []).length >= S.water.goal; done.train = !!(D.done && D.done.train);
     const r = indexedDB.open('rpgvr', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => { const db = r.result; const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put({date:n.date, done, name:S.name}, 'today'); tx.oncomplete = () => db.close(); };
+    r.onsuccess = () => { const db = r.result; const tx = db.transaction('kv', 'readwrite'); const st = tx.objectStore('kv'); st.put({date:n.date, done, name:S.name}, 'today'); if (S.setup) st.put({list:slotsToday().map(x => ({min:x.min, key:x.key, mission:x.mission, title:x.title, body:x.body}))}, 'slots'); tx.oncomplete = () => db.close(); };
   } catch (e) {}
 }
 
@@ -651,43 +650,47 @@ async function enableNotif() {
   if (p !== 'granted') { toast('Sem permissão. Os chamados aparecem só com o app aberto.'); render(); return false; }
   toast('Notificações liberadas'); render(); return true;
 }
-/* avisos com o app fechado: as chaves nascem aqui no celular; a privada aparece uma vez e não fica guardada */
-const toB64u = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function makeVapid() {
-  const kp = await crypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign', 'verify']);
-  const pub = toB64u(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
-  const priv = (await crypto.subtle.exportKey('jwk', kp.privateKey)).d;
-  return {pub, priv};
+/* avisos com o app fechado: um agendador grátis no Cloudflare (pasta worker do repositório) manda o push na hora */
+const pushBase = () => (S.pushUrl || '').trim().replace(/\/+$/, '');
+const newToken = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+async function pushApi(path, body) {
+  const r = await fetch(pushBase() + path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.erro || ('erro ' + r.status)); return j;
 }
-function repoSecretsUrl() {
-  const owner = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
-  const repo = location.pathname.split('/').filter(Boolean)[0] || '';
-  return owner && repo ? `https://github.com/${owner}/${repo}/settings/secrets/actions` : '';
+const pushSlots = () => slotsToday().map(x => ({min:x.min, key:x.key}));
+async function syncPush() {
+  if (!S.pushOn || !S.pushSub || !pushBase()) return false;
+  try { await pushApi('/inscrever', {token:S.pushToken, sub:S.pushSub, slots:pushSlots(), tz:'America/Sao_Paulo'}); return true; } catch (e) { return false; }
 }
+let pushSyncT = 0; function schedulePushSync() { if (!S.pushOn) return; clearTimeout(pushSyncT); pushSyncT = setTimeout(syncPush, 1500); }
 async function pushSetup() {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !(window.crypto && crypto.subtle)) { toast(isIOS() && !isStandalone() ? 'No iPhone, instale o app na tela inicial primeiro.' : 'Este navegador não recebe avisos com o app fechado.'); return; }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast(isIOS() && !isStandalone() ? 'No iPhone, instale o app na tela inicial primeiro.' : 'Este navegador não recebe avisos com o app fechado.'); return; }
+  const inp = $('#pushUrl'); if (inp && inp.value.trim()) S.pushUrl = inp.value.trim();
+  if (!/^https:\/\/[^\s/]+/.test(pushBase())) { toast('Cole primeiro o endereço do agendador (termina em .workers.dev)'); if (inp) inp.focus(); return; }
   if (!('Notification' in window) || Notification.permission !== 'granted') { if (!(await enableNotif())) return; }
+  const btn = $('[data-act="pushSetup"]'); if (btn) { btn.disabled = true; btn.textContent = 'Ligando...'; }
   try {
+    const {publicKey} = await pushApi('/chave');
+    if (!publicKey) throw new Error('o endereço não respondeu como agendador');
     const r = reg || await navigator.serviceWorker.ready;
-    const old = await r.pushManager.getSubscription(); if (old) await old.unsubscribe();
-    const k = await makeVapid();
-    const sub = await r.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(k.pub)});
-    S.pushSub = sub.toJSON(); S.pushKey = k.pub; save(); render();
-    showPushCodes(k.pub, k.priv, JSON.stringify([S.pushSub]));
-  } catch (e) { toast('Não consegui ligar os avisos: ' + e.message); }
+    let sub = await r.pushManager.getSubscription();
+    if (sub && S.pushKey !== publicKey) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await r.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(publicKey)});
+    if (!S.pushToken) S.pushToken = newToken();
+    S.pushSub = sub.toJSON(); S.pushKey = publicKey;
+    await pushApi('/inscrever', {token:S.pushToken, sub:S.pushSub, slots:pushSlots(), tz:'America/Sao_Paulo'});
+    S.pushOn = true; save(); render(); toast('Avisos ligados. Toque em Testar com o app fechado.');
+  } catch (e) { save(); render(); toast('Não consegui ligar: ' + (e.message === 'Failed to fetch' ? 'o endereço não respondeu' : e.message)); }
 }
-function showPushCodes(pub, priv, subs) {
-  const url = repoSecretsUrl();
-  const row = (name, val, n) => `<div class="pcode"><b>${n}. Nome: <span class="px">${name}</span></b><textarea readonly rows="3" id="pc_${name}">${esc(val)}</textarea><button class="ghost" data-copy="pc_${name}">Copiar valor</button></div>`;
-  dialog(`<div class="pushdlg"><p class="px" style="color:var(--gold);margin:0">Último passo, no GitHub</p>
-    <p>Este celular já está pronto para receber. Agora guarde estes 3 códigos como segredos do repositório, para o agendador poder te chamar.${url ? ` Abra <a href="${url}" target="_blank" rel="noopener">os segredos do repositório</a>, toque em <b>New repository secret</b> e crie um para cada código abaixo, com o nome exatamente como está.` : ''}</p>
-    ${row('VAPID_PUBLIC_KEY', pub, 1)}${row('VAPID_PRIVATE_KEY', priv, 2)}${row('PUSH_SUBSCRIPTIONS', subs, 3)}
-    <p class="small">O código 2 é uma chave secreta e só aparece agora: não mande para ninguém. Se fechar antes de terminar, toque em Refazer a ligação nos Ajustes e comece de novo.</p>
-    <div class="btns"><button class="go" data-a="ok">Já guardei os 3</button></div></div>`, el => {
-      el.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { const t = el.querySelector('#' + b.dataset.copy); const ok = () => { b.textContent = 'Copiado'; setTimeout(() => b.textContent = 'Copiar valor', 1500); }; navigator.clipboard ? navigator.clipboard.writeText(t.value).then(ok, () => { t.select(); toast('Selecionei, copie com o menu'); }) : (t.select(), toast('Selecionei, copie com o menu')); });
-      el.querySelector('[data-a=ok]').onclick = () => { closeDlg(); toast('Pronto. O próximo chamado chega com o app fechado.'); };
-    });
-  dlgSticky = true;
+async function pushTest() {
+  try { const j = await pushApi('/teste', {token:S.pushToken, delay:20}); dialog(`<p class="px" style="color:var(--gold);margin:0">Teste agendado</p><p>Feche o app agora. Em uns ${j.emSegundos || 20} segundos o aviso chega no celular.</p><div class="btns"><button class="go" data-a="ok">Entendi</button></div>`, el => { el.querySelector('[data-a=ok]').onclick = closeDlg; }); }
+  catch (e) { toast('Não consegui testar: ' + (e.message === 'Failed to fetch' ? 'o agendador não respondeu' : e.message)); }
+}
+async function pushOff() {
+  try { await pushApi('/sair', {token:S.pushToken}); } catch (e) {}
+  try { const r = reg || await navigator.serviceWorker.ready; const sub = await r.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+  S.pushOn = false; S.pushSub = null; S.pushKey = ''; save(); render(); toast('Avisos com o app fechado desligados');
 }
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -891,7 +894,7 @@ function vAjustes() {
   <div class="card set"><b class="px">Chamados do RPG</b>
     <p class="small">Notificações ${permTxt}. Com o app aberto ou recém aberto, o herói te chama na hora da missão, com som e vibração. Ao abrir, as missões atrasadas aparecem marcadas.</p>
     ${perm !== 'granted' ? `<button class="go" data-act="notif">Ativar chamados</button>` : ''}
-    ${S.pushSub && S.pushKey ? `<p class="small">Avisos com o app fechado: ligados neste celular. Eles chegam pelo agendador do GitHub nos horários do seu perfil, às vezes com alguns minutos de atraso. Se não guardou os 3 códigos no GitHub ou trocou de celular, refaça a ligação.</p><div class="btns"><button class="ghost" data-act="pushSetup">Refazer a ligação</button></div>` : `<p class="small">Para o herói te chamar mesmo com o app fechado, ligue os avisos neste celular. No final aparecem 3 códigos para guardar no GitHub.</p><div class="btns"><button class="go" data-act="pushSetup">Ligar avisos com o app fechado</button></div>`}
+    ${S.pushOn ? `<p class="small">Avisos com o app fechado: ligados neste celular. Chegam na hora certa pelo seu agendador, e quando você muda um horário aqui ele é avisado sozinho.</p><div class="btns"><button class="go" data-act="pushTest">Testar com o app fechado</button><button class="ghost" data-act="pushSetup">Religar</button><button class="ghost" data-act="pushOff">Desligar</button></div>` : `<label for="pushUrl">Endereço do agendador</label><input id="pushUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://rpg-vida-real.seu-nome.workers.dev" value="${esc(S.pushUrl || '')}"><p class="small">Para o herói te chamar com o app fechado, cole o endereço do seu agendador no Cloudflare (grátis) e toque em ligar.</p><div class="btns"><button class="go" data-act="pushSetup">Ligar avisos com o app fechado</button></div>`}
     <div class="tog"><span>Som e vibração</span><input type="checkbox" data-set="sound" ${st.sound ? 'checked' : ''} aria-label="Som e vibração"></div>
     <div class="btns"><button class="ghost" data-act="testCall">Testar um chamado</button><button class="ghost" data-act="ics">Alarmes no calendário</button></div>
     <p class="small">Alarmes no calendário baixa um arquivo com eventos diários nos horários das missões. Abra o arquivo no celular e adicione à agenda: o calendário toca na hora certa mesmo com o app fechado.</p></div>
@@ -908,7 +911,7 @@ function vAjustes() {
 
 /* ===== eventos ===== */
 const appUrl = () => location.origin + location.pathname;
-function cfgChanged(msg) { updTot(); save(); render(); if (msg) toast(msg); }
+function cfgChanged(msg) { updTot(); save(); render(); if (msg) toast(msg); schedulePushSync(); }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tab) { tab = b.dataset.tab; location.hash = tab; render(); window.scrollTo({top: tab === 'missoes' ? 0 : $('#view').offsetTop - 10}); return; }
@@ -929,6 +932,8 @@ document.addEventListener('click', e => {
   else if (a === 'import') $('#importFile').click();
   else if (a === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; render(); }); }
   else if (a === 'pushSetup') pushSetup();
+  else if (a === 'pushTest') pushTest();
+  else if (a === 'pushOff') pushOff();
   else if (a === 'share') {
     const data = {title:'RPG Vida Real', text:'Crie seu herói e transforme sua rotina em RPG.', url:appUrl()};
     if (navigator.share) navigator.share(data).catch(() => {});
@@ -938,7 +943,7 @@ document.addEventListener('click', e => {
   else if (a === 'buy') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Resgatar recompensa?', `${r.name} por ${r.cost} moedas.`, 'Resgatar', () => { act(() => { S.redeemed.push({id:r.id, name:r.name, cost:r.cost, t:Date.now()}); }); sfx('lvl'); toast('Recompensa resgatada. Aproveite, você mereceu!'); }); }
   else if (a === 'delr') { const r = S.rewards.find(x => x.id === id); if (!r) return; confirmDlg('Remover recompensa?', r.name, 'Remover', () => { S.rewards = S.rewards.filter(x => x.id !== id); save(); render(); }, true); }
   else if (a === 'reset') confirmDlg('Zerar todo o progresso?', 'Nível, histórico, conquistas e moedas voltam ao zero. Herói e missões continuam como estão. Não dá para desfazer, a não ser com um backup.', 'Zerar tudo', () => {
-    const keep = {setup:true, name:S.name, hero:S.hero, missions:S.missions.filter(m => !m.off), water:S.water, train:S.train, quest:S.quest, settings:S.settings, rewards:S.rewards, pushSub:S.pushSub, pushKey:S.pushKey};
+    const keep = {setup:true, name:S.name, hero:S.hero, missions:S.missions.filter(m => !m.off), water:S.water, train:S.train, quest:S.quest, settings:S.settings, rewards:S.rewards, pushSub:S.pushSub, pushKey:S.pushKey, pushUrl:S.pushUrl, pushToken:S.pushToken, pushOn:S.pushOn};
     S = Object.assign(merge(null), keep); save(); render(); toast('Progresso zerado. Nova jornada!'); }, true);
   else if (a === 'restart') confirmDlg('Recomeçar do zero?', 'Apaga herói, missões e todo o progresso deste aparelho e volta para a tela de criar o herói. Não dá para desfazer, a não ser com um backup.', 'Recomeçar', () => {
     S = merge(null); wiz = {step:1, name:'', hero:clone(HERO_DEF), tpl:'saude'}; tab = 'missoes'; save(); render(); window.scrollTo({top:0}); }, true);

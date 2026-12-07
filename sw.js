@@ -1,5 +1,5 @@
 /* RPG Vida Real: service worker (offline e chamados) */
-const V = 'rpgvr-v7';
+const V = 'rpgvr-v8';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 const CALLS = {
@@ -55,15 +55,37 @@ function spDate() {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-/* chamado vindo do servidor: {"slot":"wheyAm"} */
+function readKV(key) {
+  return new Promise(res => {
+    try {
+      const r = indexedDB.open('rpgvr', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onerror = () => res(null);
+      r.onsuccess = () => { const db = r.result; const q = db.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => { res(q.result || null); db.close(); }; q.onerror = () => { res(null); db.close(); }; };
+    } catch (e) { res(null); }
+  });
+}
+function spMin() {
+  const p = {}; for (const x of new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(new Date())) p[x.type] = x.value;
+  return (+p.hour % 24) * 60 + (+p.minute);
+}
+
+/* chamado vindo do agendador. Sem conteúdo: a missão é escolhida pelo horário, com os horários que o app guardou. */
 self.addEventListener('push', e => {
   let data = {}; try { data = e.data ? e.data.json() : {}; } catch (err) { data = {}; }
-  const slot = data.slot || 'water0';
-  const [title, body] = CALLS[slot] || [data.title || 'Missão', data.body || 'O RPG está te chamando.'];
-  const mission = slot.startsWith('water') ? 'water' : slot;
-  e.waitUntil(readToday().then(t => {
-    const done = t && t.date === spDate() && t.done && t.done[mission];
-    const opts = {body: done ? 'Essa missão já está cumprida. Bom trabalho, guerreiro.' : body, tag: slot, renotify: !done, silent: !!done,
+  e.waitUntil(Promise.all([readKV('today'), readKV('slots')]).then(([t, slots]) => {
+    let title, body, mission, tag;
+    if (data.slot) {
+      [title, body] = CALLS[data.slot] || [data.title || 'Missão', data.body || 'O RPG está te chamando.'];
+      mission = data.slot.startsWith('water') ? 'water' : data.slot; tag = data.slot;
+    } else {
+      const now = spMin(); let best = null;
+      for (const s of (slots && slots.list) || []) { const d = Math.abs(s.min - now); if (d <= 20 && (!best || d < best.d)) best = Object.assign({d}, s); }
+      if (best) { title = best.title; body = best.body; mission = best.mission; tag = best.key; }
+      else { title = 'Teste'; body = 'Assim o RPG te chama, mesmo com o app fechado.'; mission = 'water'; tag = 'teste'; }
+    }
+    const done = mission && t && t.date === spDate() && t.done && t.done[mission];
+    const opts = {body: done ? 'Essa missão já está cumprida. Bom trabalho.' : body, tag, renotify: !done, silent: !!done,
       icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', vibrate: done ? [] : [120, 60, 120, 60, 200], data: {url: './?m=' + mission}};
     return self.registration.showNotification(done ? title + ' · feito' : 'O RPG chama: ' + title, opts);
   }));
