@@ -651,7 +651,8 @@ async function enableNotif() {
   toast('Notificações liberadas'); render(); return true;
 }
 /* avisos com o app fechado: um agendador grátis no Cloudflare (pasta worker do repositório) manda o push na hora */
-const pushBase = () => (S.pushUrl || '').trim().replace(/\/+$/, '');
+const PUSH_DEFAULT = 'https://rpg-vida-real.andre-551.workers.dev';
+const pushBase = () => (S.pushUrl || PUSH_DEFAULT).trim().replace(/\/+$/, '');
 const newToken = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 async function pushApi(path, body) {
   const r = await fetch(pushBase() + path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
@@ -894,7 +895,7 @@ function vAjustes() {
   <div class="card set"><b class="px">Chamados do RPG</b>
     <p class="small">Notificações ${permTxt}. Com o app aberto ou recém aberto, o herói te chama na hora da missão, com som e vibração. Ao abrir, as missões atrasadas aparecem marcadas.</p>
     ${perm !== 'granted' ? `<button class="go" data-act="notif">Ativar chamados</button>` : ''}
-    ${S.pushOn ? `<p class="small">Avisos com o app fechado: ligados neste celular. Chegam na hora certa pelo seu agendador, e quando você muda um horário aqui ele é avisado sozinho.</p><div class="btns"><button class="go" data-act="pushTest">Testar com o app fechado</button><button class="ghost" data-act="pushSetup">Religar</button><button class="ghost" data-act="pushOff">Desligar</button></div>` : `<label for="pushUrl">Endereço do agendador</label><input id="pushUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://rpg-vida-real.seu-nome.workers.dev" value="${esc(S.pushUrl || '')}"><p class="small">Para o herói te chamar com o app fechado, cole o endereço do seu agendador no Cloudflare (grátis) e toque em ligar.</p><div class="btns"><button class="go" data-act="pushSetup">Ligar avisos com o app fechado</button></div>`}
+    ${S.pushOn ? `<p class="small">Avisos com o app fechado: ligados neste celular. Chegam na hora certa pelo seu agendador, e quando você muda um horário aqui ele é avisado sozinho.</p><div class="btns"><button class="go" data-act="pushTest">Testar com o app fechado</button><button class="ghost" data-act="pushSetup">Religar</button><button class="ghost" data-act="pushOff">Desligar</button></div>` : `<label for="pushUrl">Endereço do agendador</label><input id="pushUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://rpg-vida-real.seu-nome.workers.dev" value="${esc(S.pushUrl || PUSH_DEFAULT)}"><p class="small">Para o herói te chamar com o app fechado, toque em ligar e permita as notificações. O endereço do agendador já vem preenchido.</p><div class="btns"><button class="go" data-act="pushSetup">Ligar avisos com o app fechado</button></div>`}
     <div class="tog"><span>Som e vibração</span><input type="checkbox" data-set="sound" ${st.sound ? 'checked' : ''} aria-label="Som e vibração"></div>
     <div class="btns"><button class="ghost" data-act="testCall">Testar um chamado</button><button class="ghost" data-act="ics">Alarmes no calendário</button></div>
     <p class="small">Alarmes no calendário baixa um arquivo com eventos diários nos horários das missões. Abra o arquivo no celular e adicione à agenda: o calendário toca na hora certa mesmo com o app fechado.</p></div>
