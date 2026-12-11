@@ -38,6 +38,19 @@ svg.pix{shape-rendering:crispEdges;display:block}
 .scene .hero{animation:bob 2.4s ease-in-out infinite;transform-origin:100px 111px}
 .scene .aura{animation:pulse 3s ease-in-out infinite;transform-origin:100px 76px}
 .scene .spk{animation:twinkle 2s ease-in-out infinite}
+.scene.m-sede .hero,.scene.m-cansado .hero{animation:droop 3.6s ease-in-out infinite}
+.scene.m-forte .hero{animation:hop 1.3s ease-in-out infinite}
+.scene .sweat{animation:drip 1.8s ease-in infinite}
+.scene .zz{animation:float 2.6s ease-in-out infinite}
+.scene .bub{animation:bob 2.4s ease-in-out infinite}
+@keyframes droop{0%,100%{transform:translateY(2px)}50%{transform:translateY(3px)}}
+@keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-4px)}}
+@keyframes drip{0%{transform:translateY(0);opacity:1}100%{transform:translateY(8px);opacity:0}}
+@keyframes float{0%{transform:translateY(2px);opacity:.3}50%{opacity:1}100%{transform:translateY(-4px);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.scene *{animation:none!important}}
+.mood{display:flex;gap:8px;align-items:center;margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--bg2);border:2px solid var(--line);font-size:14px;line-height:1.35}
+.mood svg{width:22px;height:22px;flex:none}
+.mood.sede{border-color:#4fb3ff}.mood.cansado{border-color:#9aa3b5}.mood.forte{border-color:var(--gold)}
 @keyframes bob{50%{transform:translateY(-2px)}}
 @keyframes pulse{50%{transform:scale(1.08);opacity:.75}}
 @keyframes twinkle{50%{opacity:.15}}
@@ -292,7 +305,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function heroPal(h) { const sk = SKINS[h.skin], gi = GIS[h.gi], bl = BELTS[h.belt], sh = SHIRTS[h.shirt]; return Object.assign({}, PAL, {H:HAIRS[h.hair].c, S:sk.S, s:sk.s, W:gi.W, w:gi.w, B:bl.B, b:bl.b, T:sh.T, t:sh.t}); }
 function grid(rows) { return rows.map(r => r.split('')); }
 function rects(g, pal = PAL) { let o = ''; g.forEach((r, y) => r.forEach((c, x) => { if (c !== '.' && pal[c]) o += `<rect x="${x}" y="${y}" width="1.04" height="1.04" fill="${pal[c]}"/>`; })); return o; }
-function heroGrid(tier, h = S.hero) {
+function heroGrid(tier, h = S.hero, md = 'normal') {
   const g = grid(h.sex === 'f' ? SPR_F : SPR);
   if (h.outfit === 'treino') {
     for (let y = 13; y <= 26; y++) for (let x = 0; x < 20; x++) { const c = g[y][x];
@@ -305,10 +318,17 @@ function heroGrid(tier, h = S.hero) {
   if (tier >= 2) { g[15][6] = 'Y'; g[15][7] = 'Y'; g[16][6] = 'y'; g[16][7] = 'Y'; }
   if (tier >= 3) { g[13][6] = 'Y'; g[13][13] = 'Y'; g[14][5] = 'Y'; g[14][14] = 'Y'; g[14][9] = 'Y'; g[14][11] = 'Y'; }
   if (tier >= 4) { g[14][3] = 'Y'; g[14][4] = 'Y'; g[14][15] = 'Y'; g[14][16] = 'Y'; g[15][2] = 'y'; g[15][17] = 'y'; }
+  /* rosto conforme o dia: olhos e boca */
+  const mc = h.sex === 'f' ? 'L' : 'K';
+  if (md === 'sede' || md === 'cansado') { g[6][7] = 's'; g[6][12] = 's'; }
+  if (md === 'sede') { g[10][9] = 'K'; g[10][10] = 'K'; g[11][9] = 'L'; g[11][10] = 'L'; }
+  if (md === 'cansado') { g[10][8] = 'K'; g[10][9] = 'K'; g[10][10] = 'K'; g[10][11] = 'K'; }
+  if (md === 'forte') { g[5][7] = 'K'; g[5][12] = 'K'; g[10][9] = 'S'; g[10][10] = 'S'; g[10][8] = mc; g[10][11] = mc; g[11][9] = mc; g[11][10] = mc; }
   return g;
 }
 const heroSVG = (tier, cls = '', h = S.hero) => `<svg class="pix ${cls}" viewBox="0 0 20 30" aria-hidden="true">${rects(heroGrid(tier, h), heroPal(h))}</svg>`;
 const ICONS = {
+  bat:   ['........','KKKKKKK.','KRGGGGK.','KRGGGGKK','KRGGGGK.','KKKKKKK.','........','........'],
   drop:  ['...KK...','..KCCK..','.KCCCCK.','KCcCCCCK','KCcCCCCK','KCCCCCCK','.KCCCCK.','..KKKK..'],
   pill:  ['........','........','.KKKKKK.','KRRRWWWK','KRRRwWWK','.KKKKKK.','........','........'],
   moon:  ['..KKKK..','.KYYK...','KYYK....','KYYK....','KYYK....','KYYYK..K','.KYYYYYK','..KKKKK.'],
@@ -635,6 +655,7 @@ function tick() {
   const n = spNow();
   if (n.date !== lastDate) { lastDate = n.date; render(); }
   if (!S.setup || !$('#ov').hidden) return;
+  { const M = heroMood(computeAll()); if (M.k + M.say !== lastMood && !document.activeElement.matches('input,select,textarea')) render(); }
   for (const s of slotsToday()) {
     const k = n.date + '|' + s.key; if (S.called[k]) continue;
     const snz = S.snooze[k]; if (snz && Date.now() < snz) continue;
@@ -712,19 +733,48 @@ function download(name, text, type) {
 }
 
 /* ===== renderização ===== */
-let tab = 'missoes', selDay = null, lastDate = spNow().date;
+let tab = 'missoes', selDay = null, lastDate = spNow().date, lastMood = '';
 let wiz = {step:1, name:'', hero:clone(HERO_DEF), tpl:'saude'};
 const TABS = [{id:'missoes', name:'Missões', icon:'swords'}, {id:'historico', name:'Histórico', icon:'scroll'}, {id:'conquistas', name:'Conquistas', icon:'trophy'}, {id:'loja', name:'Loja', icon:'chest'}, {id:'ajustes', name:'Ajustes', icon:'gear'}];
 const STARS = [[14,10],[30,22],[52,8],[70,18],[92,6],[118,16],[140,9],[184,14],[24,36],[60,32],[128,30],[150,40],[8,48],[176,44],[108,38],[44,46]];
-function scene(tier, L) {
+/* humor do herói: olha o que já devia ter sido feito até agora e mostra o pior estado */
+const MOOD_GRACE = 60;
+function heroMood(T) {
+  const n = spNow(), D = S.days[n.date] || {}, done = D.done || {}, now = n.min;
+  let lag = 0, expect = 0, w = (D.water || []).length;
+  if (S.water.on) {
+    const ts = (S.water.times || []).map(toMin).sort((a, b) => a - b), g = S.water.goal;
+    const a = ts.length ? ts[0] : 8 * 60, b = ts.length > 1 ? ts[ts.length - 1] : 20 * 60;
+    expect = now < a ? 0 : now >= b ? g : Math.floor(g * (now - a) / Math.max(1, b - a));
+    lag = Math.max(0, Math.min(expect, g) - w);
+  }
+  const ms = activeM(), due = ms.filter(m => toMin(m.time) + MOOD_GRACE <= now), late = due.filter(m => !done[m.id]);
+  const nxt = ms.find(m => !done[m.id] && toMin(m.time) + MOOD_GRACE > now);
+  const thirsty = lag >= 2 || (lag >= 1 && expect >= S.water.goal), tired = late.length > 0;
+  const names = late.length <= 2 ? late.map(m => m.name).join(' e ') : `${late.length} missões, a começar por ${late[0].name}`;
+  const cups = c => `${c} ${c === 1 ? 'copo' : 'copos'} d’água`, falta = c => c === 1 ? 'Falta' : 'Faltam';
+  if (thirsty && tired) return {k:'sede', say:`Com sede e sem energia, ${G()}. ${falta(lag)} ${cups(lag)} e ${late.length === 1 ? late[0].name : late.length + ' missões'}.`};
+  if (thirsty) return {k:'sede', say:`Tô com sede, ${G()}. ${falta(lag)} ${cups(lag)} até agora.`};
+  if (tired) return {k:'cansado', say:`Tô sem energia. ${late.length === 1 ? 'Faltou' : 'Faltaram'} ${names}.`};
+  if (T && T.todayWon && !lag) return {k:'forte', say:'Dia vencido! Tô no meu auge.'};
+  if (due.length && lag <= 1) return {k:'forte', say:`Tô forte! Tudo em dia${nxt ? `, próxima: ${nxt.name} às ${nxt.time}` : ''}.`};
+  if (nxt) return {k:'normal', say:`Pronto pra missão. Próxima: ${nxt.name} às ${nxt.time}.`};
+  return {k:'normal', say: w ? 'Na boa por aqui. Segue bebendo água.' : 'Pronto pra começar o dia.'};
+}
+function scene(tier, L, M = {k:'normal'}) {
+  const md = M.k;
   const sky = [['#22306a','#43479a'],['#1c2560','#4b3d93'],['#141a4a','#5a3a8f'],['#110e3a','#7a3f78'],['#0b0928','#8f4a2b']][tier];
-  const aura = ['#6aa0ff','#6aa0ff','#8ad0ff','#f5c542','#ffe07a'][tier], aop = [0.12, 0.4, 0.5, 0.6, 0.75][tier];
+  const aura = md === 'forte' ? (tier >= 3 ? '#ffe07a' : '#f5c542') : (md === 'normal' ? ['#6aa0ff','#6aa0ff','#8ad0ff','#f5c542','#ffe07a'][tier] : '#8f97b0'), aop = md === 'forte' ? 0.8 : md === 'normal' ? [0.12, 0.4, 0.5, 0.6, 0.75][tier] : 0.15;
   const ns = [3, 6, 10, 14, 16][tier], hp = heroPal(S.hero), stripe = S.hero.outfit === 'kimono' ? [hp.B, hp.b] : [hp.T, hp.t];
   const stars = STARS.slice(0, ns).map(([x, y], i) => `<rect class="spk" style="animation-delay:${(i * .37) % 2}s" x="${x}" y="${y}" width="${i % 3 ? 1.5 : 2.5}" height="${i % 3 ? 1.5 : 2.5}" fill="#fff"/>`).join('');
   const shoji = Array.from({length:11}, (_, i) => `<rect x="${i * 20 - 1}" y="52" width="2" height="58" fill="#3a3270"/>`).join('');
   const tat = Array.from({length:6}, (_, i) => `<rect x="${i * 40 - (i % 2 ? 20 : 0)}" y="110" width="2" height="10" fill="#57703c"/>`).join('');
-  const spark = tier >= 3 ? [[62,52],[138,48],[70,92],[132,96],[100,30]].slice(0, tier >= 4 ? 5 : 3).map(([x, y], i) => `<g class="spk" style="animation-delay:${i * .4}s"><rect x="${x}" y="${y - 3}" width="1.5" height="7" fill="${aura}"/><rect x="${x - 3}" y="${y - .25}" width="7.5" height="1.5" fill="${aura}"/></g>`).join('') : '';
-  return `<svg class="scene pix" viewBox="0 0 200 120" role="img" aria-label="${esc(S.name)} em pixel art, ${esc(lookBase())}, nível ${L}">
+  const spark = (tier >= 3 || md === 'forte') && md !== 'sede' && md !== 'cansado' ? [[62,52],[138,48],[70,92],[132,96],[100,30]].slice(0, tier >= 4 || md === 'forte' ? 5 : 3).map(([x, y], i) => `<g class="spk" style="animation-delay:${i * .4}s"><rect x="${x}" y="${y - 3}" width="1.5" height="7" fill="${aura}"/><rect x="${x - 3}" y="${y - .25}" width="7.5" height="1.5" fill="${aura}"/></g>`).join('') : '';
+  const sweat = md === 'sede' ? [[73,46,0],[127,50,.9]].map(([x, y, dl]) => `<g class="sweat" style="animation-delay:${dl}s"><rect x="${x}" y="${y}" width="2" height="2" fill="${PAL.C}"/><rect x="${x - .5}" y="${y + 2}" width="3" height="3" fill="${PAL.C}"/></g>`).join('') : '';
+  const zz = md === 'cansado' ? `<g class="zz" fill="#dfe3f0"><rect x="128" y="34" width="6" height="1.5"/><rect x="132" y="35.5" width="1.5" height="1.5"/><rect x="130.5" y="37" width="1.5" height="1.5"/><rect x="129" y="38.5" width="1.5" height="1.5"/><rect x="128" y="40" width="6" height="1.5"/><rect x="137" y="26" width="4" height="1"/><rect x="139.5" y="27" width="1" height="1"/><rect x="138.5" y="28" width="1" height="1"/><rect x="137" y="29" width="4" height="1"/></g>` : '';
+  const bubIc = {sede:'drop', cansado:'bat', forte:'bolt'}[md];
+  const bub = bubIc ? `<g class="bub"><rect x="57" y="24" width="20" height="18" rx="3" fill="#fff" opacity=".92"/><rect x="72" y="41" width="3" height="3" fill="#fff" opacity=".92"/><rect x="75" y="44" width="2" height="2" fill="#fff" opacity=".92"/><svg x="61" y="27" width="12" height="12" viewBox="0 0 8 8">${rects(grid(ICONS[bubIc]))}</svg>${md === 'sede' ? '<rect x="63" y="32" width="8" height="1.6" fill="#e5484d" transform="rotate(-35 67 33)"/>' : ''}</g>` : '';
+  return `<svg class="scene pix m-${md}" viewBox="0 0 200 120" role="img" aria-label="${esc(S.name)} em pixel art, ${esc(lookBase())}, nível ${L}. ${esc(M.say || '')}">
   <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
   <radialGradient id="aura"><stop offset="0" stop-color="${aura}" stop-opacity="${aop}"/><stop offset="1" stop-color="${aura}" stop-opacity="0"/></radialGradient></defs>
   <rect width="200" height="120" fill="url(#sky)"/>${stars}
@@ -735,7 +785,7 @@ function scene(tier, L) {
   <rect x="0" y="108" width="200" height="12" fill="#7d9a5a"/><rect x="0" y="108" width="200" height="2" fill="#94b26c"/>${tat}
   <ellipse class="aura" cx="100" cy="76" rx="${40 + tier * 6}" ry="${44 + tier * 5}" fill="url(#aura)"/>
   <ellipse cx="100" cy="111" rx="17" ry="3" fill="#000" opacity=".35"/>
-  <g class="hero"><svg x="76" y="39" width="48" height="72" viewBox="0 0 20 30">${rects(heroGrid(tier), hp)}</svg></g>${spark}
+  <g class="hero"><svg x="76" y="39" width="48" height="72" viewBox="0 0 20 30">${rects(heroGrid(tier, S.hero, md), hp)}</svg>${sweat}</g>${spark}${zz}${bub}
   </svg>`;
 }
 function render(T) {
@@ -745,11 +795,13 @@ function render(T) {
   if (ensureWeekTech()) save();
   T = T || computeAll();
   const lv = lvl(T.xp), tier = tierOf(lv.L);
-  $('#hero').innerHTML = scene(tier, lv.L) + `<div class="stat">
+  const M = heroMood(T); lastMood = M.k + M.say;
+  $('#hero').innerHTML = scene(tier, lv.L, M) + `<div class="stat">
     <div class="nameRow"><div><div class="name px">${esc(S.name)}</div><div class="title px">${esc(tierName(tier))}${S.hero.outfit === 'kimono' ? ' · Faixa ' + esc(BELTS[S.hero.belt].n) : ''}</div></div><div class="lv px">Nv ${lv.L}</div></div>
     <div class="bar" role="progressbar" aria-label="Experiência" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.min(100, lv.into / lv.need * 100)}%"></i></div>
     <div class="barTxt"><span class="px">XP ${lv.into} / ${lv.need}</span><span>faltam ${lv.need - lv.into} para o nível ${lv.L + 1}</span></div>
-    <div class="chips"><span class="chip">${icon('coin')}${T.balance} moedas</span><span class="chip" title="Sequência de dias">${icon('flame')}${T.streak} ${T.streak === 1 ? 'dia' : 'dias'}${T.atRisk ? ' · vença hoje' : ''}</span><span class="chip">${icon('trophy')}${Object.keys(S.unlocked).length}/${ACH.length}</span></div></div>`;
+    <div class="chips"><span class="chip">${icon('coin')}${T.balance} moedas</span><span class="chip" title="Sequência de dias">${icon('flame')}${T.streak} ${T.streak === 1 ? 'dia' : 'dias'}${T.atRisk ? ' · vença hoje' : ''}</span><span class="chip">${icon('trophy')}${Object.keys(S.unlocked).length}/${ACH.length}</span></div>
+    <p class="mood ${M.k}">${icon({sede:'drop', cansado:'bat', forte:'bolt'}[M.k] || 'swords')}<span>${esc(M.say)}</span></p></div>`;
   $('#attrs').innerHTML = ATTR.map(a => { const v = alvl(T.attr[a.id]); return `<div class="attr" style="--c:${a.c}"><div class="t">${icon(a.icon)}${a.name}<b class="px">${v.L}</b></div><div class="bar"><i style="width:${v.into / v.need * 100}%"></i></div></div>`; }).join('');
   $('#nav').innerHTML = TABS.map(t => `<button data-tab="${t.id}" ${t.id === tab ? 'aria-current="page"' : ''}>${icon(t.icon)}${t.name}</button>`).join('');
   $('#view').innerHTML = ({missoes:vMissoes, historico:vHist, conquistas:vAch, loja:vLoja, ajustes:vAjustes})[tab](T);
