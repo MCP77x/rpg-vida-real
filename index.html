@@ -72,6 +72,7 @@ svg.pix{shape-rendering:crispEdges;display:block}
 .attr .t b{margin-left:auto;font-size:15px}
 .attr .bar{height:8px;margin-top:6px;border-width:1px}
 .attr .bar>i{background:var(--c)}
+.attr .dn{color:#ff6166;font-size:12px;font-weight:800}
 /* secções */
 h2{font-size:22px;line-height:1.1;margin:22px 0 10px;font-weight:700}
 .sub{color:var(--mut);font-size:14px;margin:-6px 0 12px}
@@ -507,6 +508,22 @@ function mirror() {
 
 /* ===== cálculo derivado ===== */
 const zA = () => ({forca:0, resistencia:0, energia:0, disciplina:0});
+/* desgaste: cada dia fechado sem a missão tira metade do que ela daria; treino só depois de 2 dias seguidos sem.
+   Piso: o atributo nunca cai abaixo de metade de tudo que já foi ganho. XP e nível não caem. */
+const DECAY = {from:'2026-12-12', rate:0.5, keep:0.5, trainGrace:2};
+function decayDay(T, G, d, done, waterGoal, trained, st) {
+  if (trained) st.noTr = 0; else st.noTr++;
+  if (d < DECAY.from) return;
+  const raw = zA(), half = a => { for (const k in a) if (k in raw) raw[k] += (+a[k] || 0) * DECAY.rate; };
+  if (S.water.on && !waterGoal) half(WATER.attr);
+  for (const m of activeM()) if (!done[m.id]) half(m.attr || {});
+  if (S.train.on && !trained && st.noTr > DECAY.trainGrace) half(kindOf().attr || {});
+  const lost = {};
+  for (const k in raw) { const want = Math.round(raw[k]); if (!want) continue;
+    const nv = Math.max(DECAY.keep * G[k], T.attr[k] - want), dd = T.attr[k] - nv;
+    if (dd > 0) { T.attr[k] = nv; lost[k] = Math.round(dd * 10) / 10; } }
+  if (Object.keys(lost).length) T.loss[d] = lost;
+}
 const addA = (a, b) => { for (const k in b) if (k in a) a[k] += +b[k] || 0; };
 function dayCalc(d) {
   const D = S.days[d] || {}, done = D.done || {}, w = (D.water || []).length, g = S.water.goal;
@@ -521,18 +538,23 @@ function dayCalc(d) {
 }
 function computeAll() {
   const today = spNow().date, ds = Object.keys(S.days).filter(d => d <= today).sort();
-  const T = {xp:0, coins:0, attr:zA(), missions:0, onTime:0, waterDays:0, trains:0, wonDays:0, perfectDays:0, best:0, per:{}, trDates:[]};
-  let st = 0, prev = null, stY = 0;
+  const T = {xp:0, coins:0, attr:zA(), missions:0, onTime:0, waterDays:0, trains:0, wonDays:0, perfectDays:0, best:0, per:{}, trDates:[], loss:{}};
+  let st = 0, prev = null, stY = 0; const G = zA(), ds0 = {noTr:0};
+  const gap = (a, b) => { if (!a) return; for (let x = addDays(a, 1); x < b; x = addDays(x, 1)) decayDay(T, G, x, {}, false, false, ds0); };
   for (const d of ds) {
+    gap(prev, d);
     const r = dayCalc(d);
     if (!(prev && addDays(prev, 1) === d)) st = 0;
     if (d === today) stY = st;
     r.bonus = 0;
     if (r.won) { st++; r.bonus = 25 + 5 * Math.min(st, 10); r.xp += r.bonus; r.coins += 10; r.attr.disciplina += 3; T.wonDays++; } else st = 0;
     r.streak = st; T.per[d] = r; prev = d; T.best = Math.max(T.best, st);
-    T.xp += r.xp; T.coins += r.coins; addA(T.attr, r.attr); T.missions += r.missions; T.onTime += r.onTime;
+    T.xp += r.xp; T.coins += r.coins; addA(T.attr, r.attr); addA(G, r.attr); T.missions += r.missions; T.onTime += r.onTime;
     if (r.waterGoal) T.waterDays++; if (r.train) { T.trains++; T.trDates.push(d); } if (r.perfect) T.perfectDays++;
+    if (d < today) decayDay(T, G, d, (S.days[d] || {}).done || {}, r.waterGoal, !!r.train, ds0);
   }
+  gap(prev, today);
+  T.lastLoss = T.loss[addDays(today, -1)] || {};
   const yest = addDays(today, -1), tr = T.per[today];
   if (tr) T.streak = tr.won ? tr.streak : stY; else T.streak = prev === yest ? st : 0;
   T.todayWon = !!(tr && tr.won); T.atRisk = !T.todayWon && T.streak > 0;
@@ -802,7 +824,7 @@ function render(T) {
     <div class="barTxt"><span class="px">XP ${lv.into} / ${lv.need}</span><span>faltam ${lv.need - lv.into} para o nível ${lv.L + 1}</span></div>
     <div class="chips"><span class="chip">${icon('coin')}${T.balance} moedas</span><span class="chip" title="Sequência de dias">${icon('flame')}${T.streak} ${T.streak === 1 ? 'dia' : 'dias'}${T.atRisk ? ' · vença hoje' : ''}</span><span class="chip">${icon('trophy')}${Object.keys(S.unlocked).length}/${ACH.length}</span></div>
     <p class="mood ${M.k}">${icon({sede:'drop', cansado:'bat', forte:'bolt'}[M.k] || 'swords')}<span>${esc(M.say)}</span></p></div>`;
-  $('#attrs').innerHTML = ATTR.map(a => { const v = alvl(T.attr[a.id]); return `<div class="attr" style="--c:${a.c}"><div class="t">${icon(a.icon)}${a.name}<b class="px">${v.L}</b></div><div class="bar"><i style="width:${v.into / v.need * 100}%"></i></div></div>`; }).join('');
+  $('#attrs').innerHTML = ATTR.map(a => { const v = alvl(T.attr[a.id]), dl = T.lastLoss[a.id]; return `<div class="attr" style="--c:${a.c}"><div class="t">${icon(a.icon)}${a.name}${dl ? `<span class="dn" title="Caiu ontem por missão não feita">−${String(dl).replace('.', ',')}</span>` : ''}<b class="px">${v.L}</b></div><div class="bar"><i style="width:${v.into / v.need * 100}%"></i></div></div>`; }).join('');
   $('#nav').innerHTML = TABS.map(t => `<button data-tab="${t.id}" ${t.id === tab ? 'aria-current="page"' : ''}>${icon(t.icon)}${t.name}</button>`).join('');
   $('#view').innerHTML = ({missoes:vMissoes, historico:vHist, conquistas:vAch, loja:vLoja, ajustes:vAjustes})[tab](T);
 }
@@ -885,6 +907,7 @@ function vHist(T) {
   if (S.water.on || (D.water || []).length) items.push([`Água: ${(D.water || []).length} de ${S.water.goal} copos`, r.waterGoal ? 'meta batida' : 'não bateu']);
   for (const m of S.missions.filter(m => !m.off || dn[m.id]).sort((a, b) => toMin(a.time) - toMin(b.time))) items.push([m.name, dn[m.id] ? `às ${tsTime(dn[m.id].t)}${dn[m.id].ot ? ' · no horário' : ''}` : 'não feito']);
   if (S.train.on || dn.train) items.push(['Treino', dn.train ? kindOf(dn.train.kind).label : 'sem treino']);
+  const ls = T.loss[sel]; if (ls) items.push(['Atributos que caíram', ATTR.filter(a => ls[a.id]).map(a => `${a.name} −${String(ls[a.id]).replace('.', ',')}`).join(', ')]);
   return `<h2 class="px">Histórico</h2>
   <div class="nums"><div class="num"><b class="px">${T.streak}</b><span>sequência atual</span></div><div class="num"><b class="px">${T.best}</b><span>melhor sequência</span></div><div class="num"><b class="px">${T.wonDays}</b><span>dias vencidos</span></div><div class="num"><b class="px">${T.trains}</b><span>treinos registrados</span></div></div>
   <div class="card"><div class="cal">${['D','S','T','Q','Q','S','S'].map(x => `<div class="h">${x}</div>`).join('')}${cells}</div>
